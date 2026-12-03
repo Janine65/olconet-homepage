@@ -15,7 +15,7 @@ test('Persistente Besuche pro Browser-Sitzung und lokaler Testmodus', async t =>
   const secret = 'test-only-visitor-secret-at-least-32-characters';
   const settings = {
     NODE_ENV: 'production', VISITOR_PROXY_SECRET: secret,
-    VISITOR_TRUSTED_PROXIES: '192.168.1.200', VISITOR_EXCLUDED_IPS: '203.0.113.10',
+    VISITOR_EXCLUDED_IPS: '203.0.113.10',
     PUBLIC_VISITOR_TRACKING_TEST_MODE: '',
     SITE_URL: 'http://localhost:18441',
     GEOIP_COUNTRY_DB: '',

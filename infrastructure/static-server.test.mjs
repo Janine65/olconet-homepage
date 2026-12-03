@@ -127,7 +127,7 @@ test('homepage proxy replaces forged visitor proofs with its own signed classifi
   });
   backend.listen(0, '127.0.0.1'); await once(backend, 'listening');
   const proxy = await createStaticServer(temp, `http://127.0.0.1:${backend.address().port}`, '/api/public/', {
-    VISITOR_PROXY_SECRET: secret, VISITOR_TRUSTED_PROXIES: '127.0.0.1', VISITOR_EXCLUDED_IPS: '203.0.113.10',
+    VISITOR_PROXY_SECRET: secret, VISITOR_EXCLUDED_IPS: '203.0.113.10',
   });
   proxy.listen(0, '127.0.0.1'); await once(proxy, 'listening');
   t.after(async () => {

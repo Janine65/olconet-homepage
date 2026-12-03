@@ -7,9 +7,8 @@ export function normalizeIp(ip) {
 
 export function visitorProxyConfig(env) {
   const addresses = (key) => (env[key] ?? '').split(',').map(value => normalizeIp(value.trim())).filter(Boolean);
-  const trusted = addresses('VISITOR_TRUSTED_PROXIES');
   const excluded = addresses('VISITOR_EXCLUDED_IPS');
-  for (const ip of [...trusted, ...excluded]) {
+  for (const ip of excluded) {
     if (!isIP(ip)) throw new Error('Visitor proxy configuration requires valid IP addresses');
   }
   const secret = env.VISITOR_PROXY_SECRET ?? '';
@@ -22,17 +21,16 @@ export function visitorProxyConfig(env) {
   local.addAddress('::1', 'ipv6');
   local.addSubnet('fc00::', 7, 'ipv6');
   local.addSubnet('fe80::', 10, 'ipv6');
-  return { trusted, excluded, secret, local };
+  return { excluded, secret, local };
 }
 
 export function visitorHeaders(request, config) {
-  if (!config.secret || !config.trusted.length) return {};
+  if (!config.secret) return {};
   const peer = normalizeIp(request.socket.remoteAddress);
-  // Only a configured immediate proxy may supply the original client address.
+  // The reverse proxy supplies the original client address; fall back to the peer address.
   const forwarded = request.headers['x-forwarded-for'];
-  if (config.trusted.includes(peer) && (typeof forwarded !== 'string' || forwarded.includes(','))) return {};
-  const ip = config.trusted.includes(peer) && typeof forwarded === 'string'
-    ? normalizeIp(forwarded.trim()) : peer;
+  const candidate = typeof forwarded === 'string' ? normalizeIp(forwarded.split(',')[0].trim()) : '';
+  const ip = isIP(candidate) ? candidate : peer;
   if (!isIP(ip)) return {};
   const excluded = config.excluded.includes(ip) || config.local.check(ip, isIP(ip) === 4 ? 'ipv4' : 'ipv6');
   const proof = `${Date.now()}:${excluded ? 'excluded' : 'external'}`;

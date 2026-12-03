@@ -598,7 +598,6 @@ Fuer den oeffentlichen Betrieb in `.env.docker.synology` setzen:
 ```dotenv
 # Lokal erzeugen, niemals ins Repository committen: openssl rand -hex 32
 VISITOR_PROXY_SECRET=<zufaelliges Secret mit mindestens 32 Zeichen>
-VISITOR_TRUSTED_PROXIES=192.168.1.200
 VISITOR_EXCLUDED_IPS=
 GEOIP_DATA_DIR=/volume1/server/olconet/geoip
 GEOIP_COUNTRY_DB=/geoip/GeoLite2-Country.mmdb
@@ -616,19 +615,15 @@ aktualisieren. Ausgeschlossen wird das gesamte Heimnetz mit derselben
 oeffentlichen IP, nicht nur ein einzelner Browser. Die eigene oeffentliche IP
 wird nicht automatisch anhand anderer Besucher ermittelt.
 
-**Proxy-Konfiguration:** `VISITOR_TRUSTED_PROXIES` muss die IP des unmittelbar
-vorgeschalteten Reverse-Proxys enthalten, **wie der Homepage-Container sie sieht**.
-Docker-NAT kann von `192.168.1.200` abweichende Adressen sichtbar machen.
-Nur dedizierte, vertrauenswuerdige Proxys eintragen, keine pauschalen LAN-Netze.
-Der Reverse-Proxy muss `X-Forwarded-For` mit genau einer selbst ermittelten
-Client-IP **ueberschreiben**, nicht ungeprueft weiterreichen oder anhaengen.
-Header anderer Absender werden ignoriert; mehrdeutige Proxy-Ketten werden
-nicht erfasst. Die Homepage signiert Klassifikation und Client-IP fuer die
-interne Backend-Anfrage. Die IP wird ausschliesslich fuer die lokale GeoIP-Abfrage
-verwendet und nicht in der Datenbank gespeichert. Ohne `VISITOR_PROXY_SECRET`
-oder `VISITOR_TRUSTED_PROXIES` bleibt die Erfassung deaktiviert;
-`VISITOR_EXCLUDED_IPS` ist optional. `SITE_URL` muss exakt dem Browser-Origin
-entsprechen.
+**Proxy-Konfiguration:** Die Homepage uebernimmt die Client-IP aus dem
+`X-Forwarded-For`-Header (erste Adresse); fehlt er oder ist er ungueltig,
+wird die unmittelbare Absenderadresse verwendet. Der Reverse-Proxy sollte
+`X-Forwarded-For` mit der selbst ermittelten Client-IP setzen. Die Homepage
+signiert Klassifikation und Client-IP fuer die interne Backend-Anfrage. Die IP
+wird ausschliesslich fuer die lokale GeoIP-Abfrage verwendet und nicht in der
+Datenbank gespeichert. Ohne `VISITOR_PROXY_SECRET` bleibt die Erfassung
+deaktiviert; `VISITOR_EXCLUDED_IPS` ist optional. `SITE_URL` muss exakt dem
+Browser-Origin entsprechen.
 
 Nach der Einrichtung Images neu bauen, mit dem `migrate`-Service die neue
 Migration ausfuehren und Homepage/Backend mit der neuen Konfiguration neu

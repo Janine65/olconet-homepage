@@ -6,7 +6,6 @@ export function visitorTrackingTestMode(env: NodeJS.ProcessEnv): boolean {
 export function visitorTrackingEnabled(env: NodeJS.ProcessEnv): boolean {
   return visitorTrackingTestMode(env) || (
     env['NODE_ENV'] === 'production' &&
-    !!env['VISITOR_PROXY_SECRET'] &&
-    !!env['VISITOR_TRUSTED_PROXIES']?.trim()
+    !!env['VISITOR_PROXY_SECRET']
   );
 }

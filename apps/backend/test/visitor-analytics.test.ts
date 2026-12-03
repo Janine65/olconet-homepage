@@ -53,7 +53,6 @@ test('Besuchserfassung benötigt produktive Proxy-Konfiguration', () => {
   const required = {
     NODE_ENV: 'production',
     VISITOR_PROXY_SECRET: 'test-only-visitor-secret-at-least-32-characters',
-    VISITOR_TRUSTED_PROXIES: '192.168.1.200',
     VISITOR_EXCLUDED_IPS: '203.0.113.10',
   };
   assert.equal(visitorTrackingEnabled(required), true);
@@ -72,7 +71,6 @@ test('Besuchserfassung benötigt produktive Proxy-Konfiguration', () => {
   }), false);
   assert.equal(visitorTrackingEnabled({ ...required, VISITOR_PROXY_SECRET: '' }), false);
   assert.equal(visitorTrackingEnabled({ ...required, NODE_ENV: 'development' }), false);
-  assert.equal(visitorTrackingEnabled({ ...required, VISITOR_TRUSTED_PROXIES: '' }), false);
 });
 
 test('Datumsfilter erlaubt hoechstens 365 Tage und keine Zukunftsdaten', () => {
