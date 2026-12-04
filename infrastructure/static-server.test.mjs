@@ -32,6 +32,10 @@ test('static server serves pages without exposing private files', async (t) => {
   const page = await fetch(base);
   assert.match(page.headers.get('content-type'), /text\/html/);
   assert.equal(await page.text(), '<h1>olconet</h1>');
+  assert.match(page.headers.get('permissions-policy'), /^camera=\(\), microphone=\(\)/);
+  const adminCsp = page.headers.get('content-security-policy-report-only');
+  assert.match(adminCsp, /script-src 'self'$/);
+  assert.doesNotMatch(adminCsp, /cloudflare/);
   const head = await fetch(base, { method: 'HEAD' });
   assert.equal(head.status, 200);
   assert.equal(head.headers.get('content-length'), '16');
@@ -100,6 +104,8 @@ test('admin proxy forwards login, cookies and origin only to its configured back
   assert.equal(response.headers.get('cache-control'), 'no-store');
   assert.deepEqual(await response.json(), { user: { email: 'test@example.com' } });
   const homepageBase = `http://127.0.0.1:${homepage.address().port}`;
+  const homepageCsp = (await fetch(homepageBase)).headers.get('content-security-policy-report-only');
+  assert.match(homepageCsp, /script-src 'self' https:\/\/challenges\.cloudflare\.com; frame-src https:\/\/challenges\.cloudflare\.com$/);
   assert.equal((await fetch(`${homepageBase}/api/admin/reports`)).status, 404);
   assert.equal((await fetch(`${homepageBase}/api/auth/me`)).status, 404);
   assert.equal((await fetch(`${homepageBase}/api/public/../admin/reports`)).status, 404);

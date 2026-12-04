@@ -19,6 +19,11 @@ const contentTypes = {
   '.woff2': 'font/woff2',
 };
 
+const cspBase = "default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'";
+const cspAdmin = `${cspBase}; script-src 'self'`;
+const cspHomepage = `${cspBase}; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com`;
+const permissionsPolicy = 'camera=(), microphone=(), geolocation=(), payment=(), usb=()';
+
 function isInside(root, path) {
   const child = relative(root, path);
   return child !== '..' && !child.startsWith(`..${sep}`) && !isAbsolute(child);
@@ -71,10 +76,14 @@ export async function createStaticServer(directory, apiUrl, apiPrefix = '/api/',
     throw new Error('API_PROXY_URL must be an HTTP(S) origin without credentials or path');
   }
   if (!['/api/', '/api/public/'].includes(apiPrefix)) throw new Error('Invalid API_PROXY_PREFIX');
+  // Die Homepage ist am schmaleren Proxy-Präfix erkennbar; die Verwaltung verwendet /api/.
+  const csp = apiPrefix === '/api/public/' ? cspHomepage : cspAdmin;
   return createServer(async (request, response) => {
     response.setHeader('X-Content-Type-Options', 'nosniff');
     response.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     response.setHeader('X-Frame-Options', 'DENY');
+    response.setHeader('Permissions-Policy', permissionsPolicy);
+    response.setHeader('Content-Security-Policy-Report-Only', csp);
     if (target && request.url?.startsWith(apiPrefix)) {
       proxyApi(request, response, target, visitors);
       return;
