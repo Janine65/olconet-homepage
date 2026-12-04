@@ -21,8 +21,13 @@
           "configurations": {
             "production": {
               "outputHashing": "all",
-              "budgets": [{ "type": "initial", "maximumWarning": "500kB", "maximumError": "1MB" }]
-            },
+              "budgets": [{ "type": "initial", "maximumWarning": "500kB", "maximumError": "1MB" }],
+              "optimization": {
+                "scripts": true,
+                "fonts": true,
+                "styles": { "minify": true, "inlineCritical": false }
+              }
+                  },
             "development": { "optimization": false, "sourceMap": true }
           },
           "defaultConfiguration": "production"
