@@ -83,7 +83,7 @@ export async function createStaticServer(directory, apiUrl, apiPrefix = '/api/',
     response.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     response.setHeader('X-Frame-Options', 'DENY');
     response.setHeader('Permissions-Policy', permissionsPolicy);
-    response.setHeader('Content-Security-Policy-Report-Only', csp);
+    response.setHeader('Content-Security-Policy', csp);
     if (target && request.url?.startsWith(apiPrefix)) {
       proxyApi(request, response, target, visitors);
       return;
