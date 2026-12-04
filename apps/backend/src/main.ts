@@ -15,6 +15,7 @@ async function bootstrap() {
   readSiteUrl(process.env);
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false });
   configureHttp(app);
+  app.disable('x-powered-by');
   app.enableShutdownHooks();
   await app.listen(port, '0.0.0.0');
 }
