@@ -128,6 +128,7 @@ export class ContactService {
       host: this.settings.smtpHost,
       port: this.settings.smtpPort,
       secure: this.settings.smtpPort === 465,
+      requireTLS: this.settings.smtpPort !== 465,
       auth: { user: this.settings.smtpUser, pass: this.settings.smtpPassword },
       connectionTimeout: 10000,
       greetingTimeout: 10000,

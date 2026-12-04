@@ -643,7 +643,9 @@ gespeichert.
 
 In `.env.docker.synology` die Werte fuer `TURNSTILE_SITE_KEY`,
 `TURNSTILE_SECRET_KEY`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`,
-`SMTP_PASSWORD` und `SMTP_FROM` eintragen. Der Site-Key ist oeffentlich;
+`SMTP_PASSWORD` und `SMTP_FROM` eintragen. Port 465 verwendet implizites TLS;
+auf anderen Ports (standardmaessig 587) ist STARTTLS zwingend. Ohne
+erfolgreichen TLS-Aufbau wird keine Nachricht versendet. Der Site-Key ist oeffentlich;
 Turnstile-Secret und SMTP-Passwort duerfen nicht in Git landen. Das Formular
 bleibt deaktiviert, solange eine benoetigte Einstellung fehlt. Den
 Cloudflare-Schluessel niemals im Frontend oder in einer eingecheckten

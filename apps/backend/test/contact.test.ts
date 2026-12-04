@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { createServer } from 'node:net';
+import { createInterface } from 'node:readline';
 import { test } from 'node:test';
 import {
-  consumeContactRateLimit, readContactSettings, validateContactMessage, verifyTurnstile,
+  ContactService, consumeContactRateLimit, readContactSettings, validateContactMessage, verifyTurnstile,
 } from '../src/contact.service';
 
 test('Kontaktanfragen werden serverseitig validiert und begrenzt', () => {
@@ -60,4 +63,48 @@ test('Kontaktformular begrenzt erfolgreiche Anfragen je E-Mail-Adresse und Zeitf
       typeof error.getStatus === 'function' && error.getStatus() === 429;
   });
   assert.doesNotThrow(() => consumeContactRateLimit(attempts, 'janine@example.com', 15 * 60 * 1000 + 1001));
+});
+
+test('Kontaktformular bricht den SMTP-Versand ohne STARTTLS vor Anmeldung und Versand ab', async t => {
+  const commands: string[] = [];
+  await using smtp = createServer(socket => {
+    socket.setTimeout(3000, () => socket.destroy());
+    socket.write('220 smtp.example.test ESMTP\r\n');
+    const lines = createInterface({ input: socket, crlfDelay: Infinity });
+    lines.on('line', line => {
+      const [command] = line.split(' ', 1);
+      commands.push(command);
+      if (command === 'EHLO') {
+        socket.write('250-smtp.example.test\r\n250 AUTH PLAIN\r\n');
+      } else {
+        socket.end('454 TLS not available\r\n');
+      }
+    });
+  });
+  smtp.listen(0, '127.0.0.1');
+  await once(smtp, 'listening');
+  const address = smtp.address();
+  assert.ok(address && typeof address === 'object');
+
+  const previousEnv = process.env;
+  t.after(() => { process.env = previousEnv; });
+  process.env = {
+    ...previousEnv,
+    SITE_URL: 'https://example.test',
+    TURNSTILE_SITE_KEY: 'site-test',
+    TURNSTILE_SECRET_KEY: 'secret-test',
+    CONTACT_RECIPIENT: 'contact@example.test',
+    SMTP_HOST: '127.0.0.1',
+    SMTP_PORT: String(address.port),
+    SMTP_USER: 'user-test',
+    SMTP_PASSWORD: 'password-test',
+    SMTP_FROM: 'noreply@example.test',
+  };
+  t.mock.method(globalThis, 'fetch', async () =>
+    Response.json({ success: true, action: 'contact', hostname: 'example.test' }));
+
+  await assert.rejects(new ContactService().send({
+    name: 'Test', email: 'visitor@example.test', message: 'Hallo', turnstileToken: 'token',
+  }), { name: 'ServiceUnavailableException' });
+  assert.deepEqual(commands, ['EHLO', 'STARTTLS']);
 });
