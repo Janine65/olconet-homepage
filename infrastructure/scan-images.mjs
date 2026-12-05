@@ -13,10 +13,13 @@ const output = execFileSync('docker', [
 const images = [...new Set(output.trim().split('\n').map(image => image.trim()).filter(Boolean))];
 if (images.length !== 3) throw new Error('Compose muss drei unterschiedliche App-Images liefern.');
 
+import fs from 'node:fs';
+fs.mkdirSync('trivy_scans', { recursive: true });
+
 for (const image of images) {
   console.log(`Trivy prueft ${image} auf CRITICAL-Schwachstellen.`);
   execFileSync('trivy', [
-    'image', '--image-src', 'docker', '--scanners', 'vuln',
+    'image', '--image-src', 'docker', '--scanners', 'vuln', '-f', 'json', '-o', `trivy_scans/${image.replace(/[:/]/g, '_')}.json`,
     '--severity', 'CRITICAL', '--exit-code', '1', '--disable-telemetry', image,
   ], { stdio: 'inherit' });
 }
