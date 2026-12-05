@@ -1,0 +1,3 @@
+Contact: mailto:janine@olconet.com
+Preferred-Languages: de, en
+Expires: 2027-12-05T23:59:59.000Z

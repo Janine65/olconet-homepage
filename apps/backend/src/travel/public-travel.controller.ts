@@ -1,4 +1,4 @@
-import { Controller, Get, Inject, Param, Query, Res, StreamableFile } from '@nestjs/common';
+import { BadRequestException, Controller, Get, Inject, Param, Query, Res, StreamableFile } from '@nestjs/common';
 import type { Response } from 'express';
 import { Public } from '../auth/public';
 import { TravelService } from './travel.service';
@@ -27,7 +27,10 @@ export class PublicTravelController {
   get(@Param('slug') slug: string, @Query('lang') lang: unknown) { return this.reports.published(slug, language(lang)); }
 
   @Get(':slug/images/:id')
-  async image(@Param('slug') slug: string, @Param('id') id: string) {
-    return new StreamableFile(await this.media.reportImage(slug, reportId(id)), { type: 'image/webp' });
+  async image(@Param('slug') slug: string, @Param('id') id: string, @Query('width') width: unknown) {
+    const imageWidth: 640 | 1280 | undefined = width === '640' ? 640 : width === '1280' ? 1280 : undefined;
+    if (width !== undefined && imageWidth === undefined) throw new BadRequestException('Bildbreite muss 640 oder 1280 Pixel sein.');
+    return new StreamableFile(await this.media.reportImage(slug, reportId(id), imageWidth),
+      { type: 'image/webp' });
   }
 }

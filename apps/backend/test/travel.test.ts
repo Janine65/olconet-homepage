@@ -63,6 +63,8 @@ test('Berichtsbilder erlauben nur validierte IDs, nie fremde URLs oder vom Clien
   const published = publicContent(html, 'see', [{ id, altText: 'See & Berge' }]);
   assert.match(published, new RegExp(`/api/public/reports/see/images/${id}`));
   assert.match(published, /alt="See &amp; Berge"/);
+  assert.match(published, /srcset="[^"]+width=640 640w, [^"]+width=1280 1280w"/);
+  assert.match(publicContent(`<img data-asset-id="${id}">`, 'see', [{ id, altText: '', title: 'Bergsee' }]), /alt="Bergsee"/);
   assert.doesNotMatch(published, /foreign|spoof|onerror|data-asset-id/);
   assert.doesNotMatch(publicContent(html, 'see', []), /<img/);
   assert.deepEqual(inlineImageIds('<img data-asset-id="../../secret"><img src="/api/admin/media/x/image">'), []);
@@ -108,6 +110,7 @@ test('Textbilder speichern genau drei Grössen und erzeugen nur vertrauenswürdi
     const published = publicContent(clean, 'reise', [{ id, altText: 'Reisefoto' }]);
     assert.match(published, new RegExp(`width="${size}" height="${size}"`));
     assert.match(published, new RegExp(`/api/public/reports/reise/images/${id}`));
+    assert.match(published, /alt="Reisefoto"/);
     assert.doesNotMatch(published, /data-image-size|9999|style=/);
   }
   assert.match(publicContent(`<figure><img data-asset-id="${id}"></figure>`, 'reise', [{ id, altText: 'Alt' }]),

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import sharp from 'sharp';
 import { normalizeImage, MAX_UPLOAD_BYTES } from '../src/media/image';
-import { appendGroupInput, mediaInput, galleryCategory, photoGroupInput } from '../src/media/media.input';
+import { appendGroupInput, mediaCategory, mediaId, mediaInput, galleryCategory, photoGroupInput } from '../src/media/media.input';
 
 test('Fotogruppen verlangen 2 bis 100 eindeutige Bild-IDs und keine fremden Felder', () => {
   const ids = Array.from({ length: 101 }, (_, i) => `11111111-1111-4111-8111-${String(i).padStart(12, '0')}`);
@@ -27,6 +27,13 @@ test('Bilddaten verlangen Kategorie und begrenzte Sortierung, Bildtexte sind opt
   assert.throws(() => mediaInput(input, true));
   assert.equal(mediaInput({ ...input, revision: 2 }, true).revision, 2);
   assert.throws(() => galleryCategory(['SAMMY']));
+});
+
+test('Medienvalidierung nennt Bild-IDs und alle gültigen Kategorien korrekt', () => {
+  assert.throws(() => mediaId('ungültig'), { message: 'Ungültige Bild-ID.' });
+  assert.throws(() => mediaCategory('INVALID'), { message: 'Kategorie muss DRAWING, SAMMY oder TRAVEL sein.' });
+  assert.equal(mediaCategory('TRAVEL'), 'TRAVEL');
+  assert.throws(() => galleryCategory('TRAVEL'), { message: 'Kategorie muss DRAWING oder SAMMY sein.' });
 });
 
 test('Alternativtexte werden aus optionalen Bildunterschriften übernommen, individuelle Texte bleiben erhalten', () => {

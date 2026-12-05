@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { record, reportId, reportVersion } from '../travel/travel.input';
+import { record, reportVersion, uuidId } from '../travel/travel.input';
 
 export function galleryCategory(value: unknown): 'DRAWING' | 'SAMMY' {
   if (value !== 'DRAWING' && value !== 'SAMMY') {
@@ -8,8 +8,15 @@ export function galleryCategory(value: unknown): 'DRAWING' | 'SAMMY' {
   return value;
 }
 
+export function mediaId(value: string) {
+  return uuidId(value, 'Ungültige Bild-ID.');
+}
+
 export function mediaCategory(value: unknown): 'DRAWING' | 'SAMMY' | 'TRAVEL' {
-  return value === 'TRAVEL' ? value : galleryCategory(value);
+  if (value !== 'DRAWING' && value !== 'SAMMY' && value !== 'TRAVEL') {
+    throw new BadRequestException('Kategorie muss DRAWING, SAMMY oder TRAVEL sein.');
+  }
+  return value;
 }
 
 function photoIds(value: unknown, minimum: number) {
@@ -18,7 +25,7 @@ function photoIds(value: unknown, minimum: number) {
   }
   const ids = value.map((id: unknown) => {
     if (typeof id !== 'string') throw new BadRequestException('Ungültige Bild-ID.');
-    return reportId(id).toLowerCase();
+    return mediaId(id).toLowerCase();
   });
   if (new Set(ids).size !== ids.length) throw new BadRequestException('Jedes Bild darf nur einmal zur Gruppe gehören.');
   return ids;
@@ -60,6 +67,6 @@ export function mediaInput(body: unknown, updating = false) {
       ...(input['descriptionEn'] !== undefined ? { descriptionEn: text('descriptionEn', 2000, false) } : {}),
     },
     revision: updating ? reportVersion(input['revision']) : 0,
-    uploadKey: input['uploadKey'] === undefined ? null : reportId(String(input['uploadKey'])),
+    uploadKey: input['uploadKey'] === undefined ? null : mediaId(String(input['uploadKey'])),
   };
 }

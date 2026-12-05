@@ -1,11 +1,12 @@
 import { BadRequestException, Body, Controller, Get, Inject, Param, Post, Query, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Public } from '../auth/public';
-import { pageNumber, record, reportId, reportVersion } from '../travel/travel.input';
+import { pageNumber, record, reportVersion } from '../travel/travel.input';
 import { MAX_UPLOAD_BYTES } from './image';
 import { Multipart } from './multipart';
 import { MediaService } from './media.service';
 import { language } from '../language';
+import { mediaId } from './media.input';
 
 const revision = (body: unknown) => reportVersion(record(body, ['revision'])['revision']);
 const imageResponse = (buffer: Buffer) => new StreamableFile(buffer, { type: 'image/webp', length: buffer.length });
@@ -31,13 +32,13 @@ export class MediaController {
   group(@Body() body: unknown) { return this.media.group(body); }
 
   @Post(':id/photos')
-  appendPhotos(@Param('id') id: string, @Body() body: unknown) { return this.media.appendPhotos(reportId(id), body); }
+  appendPhotos(@Param('id') id: string, @Body() body: unknown) { return this.media.appendPhotos(mediaId(id), body); }
 
   @Get(':id/image')
-  async image(@Param('id') id: string) { return imageResponse(await this.media.image(reportId(id), false)); }
+  async image(@Param('id') id: string) { return imageResponse(await this.media.image(mediaId(id), false)); }
 
   @Get(':id')
-  get(@Param('id') id: string) { return this.media.get(reportId(id)); }
+  get(@Param('id') id: string) { return this.media.get(mediaId(id)); }
 
   @Post()
   @Multipart()
@@ -53,16 +54,16 @@ export class MediaController {
   }
 
   @Post(':id/save')
-  save(@Param('id') id: string, @Body() body: unknown) { return this.media.save(reportId(id), body); }
+  save(@Param('id') id: string, @Body() body: unknown) { return this.media.save(mediaId(id), body); }
 
   @Post(':id/publish')
-  publish(@Param('id') id: string, @Body() body: unknown) { return this.media.status(reportId(id), revision(body), true); }
+  publish(@Param('id') id: string, @Body() body: unknown) { return this.media.status(mediaId(id), revision(body), true); }
 
   @Post(':id/unpublish')
-  unpublish(@Param('id') id: string, @Body() body: unknown) { return this.media.status(reportId(id), revision(body), false); }
+  unpublish(@Param('id') id: string, @Body() body: unknown) { return this.media.status(mediaId(id), revision(body), false); }
 
   @Post(':id/delete')
-  delete(@Param('id') id: string, @Body() body: unknown) { return this.media.delete(reportId(id), revision(body)); }
+  delete(@Param('id') id: string, @Body() body: unknown) { return this.media.delete(mediaId(id), revision(body)); }
 }
 
 @Public()
@@ -81,5 +82,5 @@ export class PublicMediaController {
   }
 
   @Get(':id/image')
-  async image(@Param('id') id: string) { return imageResponse(await this.media.image(reportId(id), true)); }
+  async image(@Param('id') id: string) { return imageResponse(await this.media.image(mediaId(id), true)); }
 }

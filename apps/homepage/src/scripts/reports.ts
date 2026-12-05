@@ -128,8 +128,12 @@ export function loadReport() {
     for (const image of images) {
       const figure = document.createElement('figure');
       const img = document.createElement('img');
-      img.src = `/api/public/reports/${encodeURIComponent(report.slug)}/images/${image.assetId}`;
-      img.alt = image.asset.altText; img.loading = 'lazy';
+      const imageUrl = `/api/public/reports/${encodeURIComponent(report.slug)}/images/${image.assetId}`;
+      img.src = `${imageUrl}?width=1280`;
+      img.srcset = `${imageUrl}?width=640 640w, ${imageUrl}?width=1280 1280w`;
+      img.sizes = '(max-width: 700px) 100vw, 280px';
+      img.alt = image.asset.altText || image.caption || image.asset.title;
+      img.loading = 'lazy';
       figure.append(img);
       if (image.caption || image.asset.title) {
         const caption = document.createElement('figcaption');

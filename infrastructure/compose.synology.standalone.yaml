@@ -35,6 +35,7 @@ services:
     environment:
       API_PROXY_URL: http://backend:8080
       API_PROXY_PREFIX: /api/public/
+      SITE_URL: ${SITE_URL:?SITE_URL muss gesetzt sein}
       VISITOR_PROXY_SECRET: ${VISITOR_PROXY_SECRET:-}
       VISITOR_EXCLUDED_IPS: ${VISITOR_EXCLUDED_IPS:-}
     healthcheck: &health

@@ -7,7 +7,7 @@
     } @else { <a [routerLink]="basePath">Zurück zur Bildliste</a> }
   </div>
   @if (mode === 'upload' || mode === 'new') {
-  <p>Alle Uploads sind private Entwürfe. Reisebilder werden nur mit ihrem Bericht veröffentlicht. JPEG, PNG oder WebP, maximal 10 MiB und 40 Millionen Pixel. Bilder werden auf maximal 2560 Pixel verkleinert und ohne GPS-/EXIF-Metadaten als WebP gespeichert.</p>
+  <p>Alle Uploads sind private Entwürfe. Reisebilder werden nur mit ihrem Bericht veröffentlicht. JPEG, PNG oder WebP, maximal 10 MiB und 40 Millionen Pixel. Bilder werden auf maximal 2560 Pixel verkleinert und ohne GPS-/EXIF-Metadaten als WebP gespeichert. Berichte laden zusätzlich passende 640- oder 1280-Pixel-Varianten.</p>
   }
   @if (mode === 'upload') {
     <app-upload-queue inputId="media-upload-files" [category]="gallery" [group]="!!gallery" [disabled]="busy()" (finished)="uploaded()" />

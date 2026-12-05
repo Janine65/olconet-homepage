@@ -37,15 +37,19 @@ export function inlineImageIds(html: string) {
   return [...ids];
 }
 
-export function publicContent(html: string, slug: string, assets: { id: string; altText: string }[]) {
+export function publicContent(html: string, slug: string, assets: { id: string; altText: string; title?: string }[]) {
   const allowed = new Map(assets.map(asset => [asset.id, asset]));
   return sanitizeHtml(cleanContent(html), {
     allowedTags: ['p', 'h2', 'h3', 'strong', 'em', 's', 'ul', 'ol', 'li', 'blockquote', 'br', 'hr', 'figure', 'figcaption', 'img'],
-    allowedAttributes: { img: ['src', 'alt', 'loading', 'width', 'height'] },
+    allowedAttributes: { img: ['src', 'srcset', 'sizes', 'alt', 'loading', 'width', 'height'] },
     transformTags: { img: (tagName, attribs): sanitizeHtml.Tag => {
       const asset = allowed.get((attribs['data-asset-id'] ?? '').toLowerCase());
+      const url = `/api/public/reports/${encodeURIComponent(slug)}/images/${asset?.id ?? ''}`;
       return { tagName, attribs: asset ? {
-        src: `/api/public/reports/${encodeURIComponent(slug)}/images/${asset.id}`, alt: asset.altText, loading: 'lazy',
+        src: `${url}?width=1280`,
+        srcset: `${url}?width=640 640w, ${url}?width=1280 1280w`,
+        sizes: '(max-width: 800px) 100vw, 800px',
+        alt: asset.altText || asset.title || '', loading: 'lazy',
         width: inlineImageSize(attribs['data-image-size']), height: inlineImageSize(attribs['data-image-size']),
       } : {} };
     } },
@@ -177,11 +181,15 @@ export function requirePublishable(data: { excerpt: string; contentHtml: string;
   }
 }
 
-export function reportId(value: string) {
+export function uuidId(value: string, message: string) {
   if (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(value)) {
-    throw new BadRequestException('Ungültige Berichts-ID.');
+    throw new BadRequestException(message);
   }
   return value;
+}
+
+export function reportId(value: string) {
+  return uuidId(value, 'Ungültige Berichts-ID.');
 }
 
 export function pageNumber(value: unknown) {

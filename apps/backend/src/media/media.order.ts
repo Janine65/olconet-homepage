@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { createHash } from 'node:crypto';
-import { record, reportId } from '../travel/travel.input';
-import { galleryCategory } from './media.input';
+import { record } from '../travel/travel.input';
+import { galleryCategory, mediaId } from './media.input';
 
 export const mediaOrderBy = [{ sortOrder: 'asc' }, { createdAt: 'desc' }, { id: 'asc' }] as const;
 
@@ -13,7 +13,7 @@ export function moveInput(body: unknown) {
   const input = record(body, ['category', 'assetId', 'position', 'token']);
   const category = galleryCategory(input['category']);
   if (typeof input['assetId'] !== 'string') throw new BadRequestException('Eine Bild-ID ist erforderlich.');
-  const assetId = reportId(input['assetId']).toLowerCase();
+  const assetId = mediaId(input['assetId']).toLowerCase();
   if (typeof input['position'] !== 'number' || !Number.isSafeInteger(input['position']) ||
     input['position'] < 1 || input['position'] > 1000001) {
     throw new BadRequestException('Zielposition muss eine ganze Zahl zwischen 1 und 1000001 sein.');

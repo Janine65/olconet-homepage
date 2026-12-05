@@ -3,6 +3,7 @@ import type {} from 'multer';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import sharp from 'sharp';
 import { PrismaService } from '../prisma.service';
 import { appendGroupInput, galleryCategory, mediaCategory, mediaInput, photoGroupInput } from './media.input';
 import { Prisma } from '../generated/prisma/client';
@@ -34,8 +35,23 @@ export class MediaService implements OnModuleInit {
   async onModuleInit() { await mkdir(this.directory, { recursive: true, mode: 0o700 }); }
 
   private path(key: string) {
-    if (!/^[a-f0-9-]{36}\.webp$/.test(key)) throw new Error('Ungültiger gespeicherter Bildschlüssel.');
+    if (!/^[a-f0-9-]{36}(?:-(?:640|1280))?\.webp$/.test(key)) throw new Error('Ungültiger gespeicherter Bildschlüssel.');
     return resolve(this.directory, key);
+  }
+
+  private async imageVariant(storageKey: string, width: 640 | 1280) {
+    const variantKey = storageKey.replace(/\.webp$/, `-${width}.webp`);
+    try { return await readFile(this.path(variantKey)); }
+    catch (error) {
+      if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) throw error;
+    }
+    const image = await sharp(await readFile(this.path(storageKey)))
+      .resize({ width }).webp({ quality: 82 }).toBuffer();
+    try { await writeFile(this.path(variantKey), image, { flag: 'wx', mode: 0o600 }); }
+    catch (error) {
+      if (!(error instanceof Error && 'code' in error && error.code === 'EEXIST')) throw error;
+    }
+    return readFile(this.path(variantKey));
   }
 
   async list(page: number, category?: unknown, publicOnly = false, lang: Language = 'de') {
@@ -321,7 +337,18 @@ export class MediaService implements OnModuleInit {
       if (!result.count) throw new ConflictException('Das Bild wurde zwischenzeitlich geändert. Bitte neu laden.');
       return [asset.storageKey, ...asset.children.map(child => child.storageKey)];
     }).catch(error => this.transactionError(error));
-    try { await Promise.all(removed.map(key => unlink(this.path(key)))); }
+    const originals = new Set(removed);
+    const keys = removed.flatMap(key => [key, key.replace(/\.webp$/, '-640.webp'), key.replace(/\.webp$/, '-1280.webp')]);
+    try {
+      await Promise.all(keys.map(async key => {
+        try { await unlink(this.path(key)); }
+        catch (error) {
+          if (!originals.has(key) &&
+            error instanceof Error && 'code' in error && error.code === 'ENOENT') return;
+          throw error;
+        }
+      }));
+    }
     catch (error) {
       this.logger.error(`Bild ${id} ist aus der Datenbank entfernt, die Datei konnte nicht gelöscht werden.`, error);
       throw error;
@@ -337,7 +364,7 @@ export class MediaService implements OnModuleInit {
     return readFile(this.path(asset.storageKey));
   }
 
-  async reportImage(slug: string, id: string) {
+  async reportImage(slug: string, id: string, width?: 640 | 1280) {
     const asset = await this.prisma.mediaAsset.findFirst({
       where: { id, category: 'TRAVEL', reports: { some: {
         ...publishedReportImage, report: { ...publishedReportImage.report, slug },
@@ -345,6 +372,6 @@ export class MediaService implements OnModuleInit {
       select: { storageKey: true },
     });
     if (!asset) throw new NotFoundException('Das Bild ist in diesem Bericht nicht verfügbar.');
-    return readFile(this.path(asset.storageKey));
+    return width ? this.imageVariant(asset.storageKey, width) : readFile(this.path(asset.storageKey));
   }
 }

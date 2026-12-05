@@ -12,16 +12,23 @@ test('static server serves pages without exposing private files', async (t) => {
   const temp = await mkdtemp(join(tmpdir(), 'olconet-static-test-'));
   const root = join(temp, 'public');
   await mkdir(join(root, 'reisen'), { recursive: true });
+  await mkdir(join(root, '.well-known'), { recursive: true });
   await writeFile(join(root, 'index.html'), '<h1>olconet</h1>');
   await writeFile(join(root, 'reisen', 'index.html'), '<h1>Reisen</h1>');
+  await writeFile(join(root, '404.html'), '<h1>Seite nicht gefunden</h1>');
+  await writeFile(join(root, '.well-known', 'security.txt'), 'Contact: mailto:security@example.com\n');
   await writeFile(join(root, '.env'), 'private');
   await writeFile(join(temp, 'private.txt'), 'private');
   await symlink(join(temp, 'private.txt'), join(root, 'linked.txt'));
   const server = await createStaticServer(root);
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
+  const homepage = await createStaticServer(root, undefined, '/api/public/', { SITE_URL: 'https://site.example' });
+  homepage.listen(0, '127.0.0.1');
+  await once(homepage, 'listening');
   t.after(async () => {
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+    await new Promise((resolve, reject) => homepage.close((error) => error ? reject(error) : resolve()));
     await rm(temp, { recursive: true });
   });
 
@@ -43,6 +50,16 @@ test('static server serves pages without exposing private files', async (t) => {
   for (const path of ['/.env', '/linked.txt', '/missing']) {
     assert.equal((await fetch(`${base}${path}`)).status, 404, path);
   }
+  const notFound = await fetch(`${base}/missing`);
+  assert.match(notFound.headers.get('content-type'), /text\/html/);
+  assert.equal(await notFound.text(), '<h1>Seite nicht gefunden</h1>');
+  assert.equal(await (await fetch(`${base}/.well-known/security.txt`)).text(), 'Contact: mailto:security@example.com\n');
+  const homepageBase = `http://127.0.0.1:${homepage.address().port}`;
+  const robots = await (await fetch(`${homepageBase}/robots.txt`)).text();
+  assert.match(robots, /Sitemap: https:\/\/site\.example\/sitemap\.xml/);
+  const sitemap = await (await fetch(`${homepageBase}/sitemap.xml`)).text();
+  assert.match(sitemap, /<loc>https:\/\/site\.example\/reisen\/<\/loc>/);
+  assert.match(sitemap, /<loc>https:\/\/site\.example\/en\/<\/loc>/);
   assert.equal((await fetch(base, { method: 'POST' })).status, 405);
   assert.equal((await fetch(`${base}/%ZZ`)).status, 400);
   const traversalStatus = await new Promise((resolve, reject) => {

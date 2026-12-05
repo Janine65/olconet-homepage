@@ -54,6 +54,9 @@ test('Reisebilder im Text, Galerie und sichere Upload-Wiederholung', async t => 
     assert.equal((await upload({ ...metadata, title: 'Anderer Titel' })).status, 409);
     second = (await (await upload({ ...metadata, title: 'Berge', uploadKey: randomUUID() })).json()).id;
     assert.equal((await post(`/api/admin/media/${first}/publish`, { revision: 0 })).status, 400);
+    const invalidImageId = await get('/api/public/media/invalid/image');
+    assert.equal(invalidImageId.status, 400);
+    assert.equal((await invalidImageId.json()).message, 'Ungültige Bild-ID.');
     assert.equal((await get(`/api/public/media/${first}/image`)).status, 404);
     assert.equal((await get('/api/public/media?category=TRAVEL')).status, 400);
   });
@@ -87,6 +90,11 @@ test('Reisebilder im Text, Galerie und sichere Upload-Wiederholung', async t => 
     assert.match(published.contentHtml, /alt="Blauer See"/);
     assert.equal(published.images[0].asset.storageKey, undefined);
     assert.equal((await get(`/api/public/reports/reisebilder/images/${first}`)).headers.get('content-type'), 'image/webp');
+    for (const width of [640, 1280]) {
+      const variant = await get(`/api/public/reports/reisebilder/images/${first}?width=${width}`);
+      assert.equal(variant.status, 200);
+      assert.equal((await sharp(Buffer.from(await variant.arrayBuffer())).metadata()).width, width);
+    }
     assert.equal((await get(`/api/public/media/${first}/image`)).status, 404);
     assert.equal((await get(`/api/public/reports/not-this-report/images/${first}`)).status, 404);
   });

@@ -380,6 +380,9 @@ RSS-Links, ohne Pfad oder abschliessenden Slash. Lokal gilt standardmaessig
 `http://localhost:18441`; in Docker und Produktion explizit setzen.
 Bestehende `.env.docker.mac`/`.env.docker.synology` um `SITE_URL` ergaenzen.
 Backend und Container nach Konfigurationsaenderungen neu starten bzw. erstellen.
+Die Homepage verwendet diese Origin auch fuer `robots.txt` und `sitemap.xml`.
+`security.txt` liegt unter `/security.txt` und `/.well-known/security.txt`;
+unbekannte Adressen erhalten eine gestaltete 404-Seite mit HTTP-Status 404.
 
 ### Deutsch und Englisch
 
@@ -511,6 +514,8 @@ Ein Klick auf ein Foto in Sammy, Meine Kreationen oder einem Reisebericht
 Das vollstaendige Foto wird im richtigen Seitenverhaeltnis so gross wie
 moeglich dargestellt, ohne Beschnitt. Verwendet wird die groesste gespeicherte
 Bildversion (maximal 2560 Pixel), nicht das unverkleinerte Upload-Original.
+Berichtsseiten laden im Text und in der Galerie responsive 640-/1280-Pixel-
+Varianten; die Grossansicht verwendet weiterhin die groesste Bildversion.
 Auch einzelne Fotos innerhalb einer Multi-Fotogruppe lassen sich so oeffnen.
 In einer Multi-Fotogruppe blaettern **Pfeil links / rechts** oder die beiden
 **Pfeil-Buttons** zwischen den Fotos dieser Gruppe. Die Anzeige **Foto X von Y**

@@ -31,7 +31,9 @@ function showActivePhoto() {
   status.hidden = false;
   image.hidden = true;
   image.alt = photo.alt;
-  image.src = photo.src;
+  const fullResolution = new URL(photo.currentSrc || photo.src);
+  fullResolution.searchParams.delete('width');
+  image.src = fullResolution.href;
 }
 
 function movePhoto(direction: -1 | 1) {
