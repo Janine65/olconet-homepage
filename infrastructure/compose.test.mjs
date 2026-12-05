@@ -1,47 +1,108 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-test('Package-Scripts bauen und starten Mac-Images bzw. bauen und pushen Synology-Images in der richtigen Reihenfolge', t => {
+test('Package-Scripts scannen gebaute Images vor Start oder Push und brechen bei Fehlern ab', t => {
   const directory = mkdtempSync(join(tmpdir(), 'olconet-docker-scripts-'));
   t.after(() => rmSync(directory, { recursive: true }));
   const log = join(directory, 'commands.jsonl');
-  writeFileSync(join(directory, 'docker'), `#!${process.execPath}
+  const scripts = JSON.parse(readFileSync('package.json', 'utf8')).scripts;
+  const mock = `#!${process.execPath}
 const fs = require('node:fs');
+const { basename } = require('node:path');
+const { spawnSync } = require('node:child_process');
+const tool = basename(process.argv[1]);
 const args = process.argv.slice(2);
-fs.appendFileSync(process.env.DOCKER_SCRIPT_TEST_LOG, JSON.stringify(args) + '\\n');
-if (args.includes(process.env.DOCKER_SCRIPT_TEST_FAIL)) process.exit(9);
-`, { mode: 0o700 });
-  const run = (name, fail = '') => {
+const scripts = ${JSON.stringify(scripts)};
+if (tool === 'pnpm') {
+  const name = args[0] === 'run' ? args[1] : args[0];
+  if (name !== 'build') {
+    if (!scripts[name]) throw new Error('Unknown script: ' + name);
+    const result = spawnSync(scripts[name], { shell: true, stdio: 'inherit' });
+    if (result.error) throw result.error;
+    process.exit(result.status ?? 1);
+  }
+}
+fs.appendFileSync(process.env.DOCKER_SCRIPT_TEST_LOG, JSON.stringify([tool, ...args]) + '\\n');
+const fail = process.env.DOCKER_SCRIPT_TEST_FAIL;
+if (tool === 'trivy') {
+  if (!args.includes('CRITICAL') || !args.includes('--exit-code') || !args.includes('1')) {
+    throw new Error('Scan must block CRITICAL vulnerabilities');
+  }
+  if (fail === 'scan' || args.at(-1) === fail) process.exit(1);
+} else if (args.includes(fail)) process.exit(9);
+if (tool === 'docker' && args.includes('config')) {
+  const tag = args.includes('.env.docker.mac') ? 'test' : 'latest';
+  console.log(fail === 'empty-config' ? '' :
+    ['homepage', 'frontend', 'backend'].map(name => 'registry.example/olconet-' + name + ':' + tag).join('\\n'));
+}
+`;
+  for (const tool of ['docker', 'trivy', 'git', 'pnpm']) {
+    writeFileSync(join(directory, tool), mock, { mode: 0o700 });
+  }
+  const run = (name, fail = '', path = directory + ':' + process.env.PATH) => {
     writeFileSync(log, '');
     const result = spawnSync('pnpm', ['run', name], { encoding: 'utf8', env: {
-      ...process.env, PATH: directory + ':' + process.env.PATH,
+      ...process.env, PATH: path,
       DOCKER_SCRIPT_TEST_LOG: log, DOCKER_SCRIPT_TEST_FAIL: fail,
     } });
     const commands = readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line));
     return { result, commands };
   };
-  const mac = ['compose', '--env-file', '.env.docker.mac', '-f', 'compose.yaml', '-f', 'compose.mac.yaml'];
-  const synology = ['compose', '--env-file', '.env.docker.synology', '-f', 'compose.yaml'];
+  const mac = ['docker', 'compose', '--env-file', '.env.docker.mac', '-f', 'compose.yaml', '-f', 'compose.mac.yaml'];
+  const synology = ['docker', 'compose', '--env-file', '.env.docker.synology', '-f', 'compose.yaml'];
   const services = ['homepage', 'admin', 'backend'];
+  const scan = (compose, tag) => [
+    [...compose, 'config', '--images', ...services],
+    ...['homepage', 'frontend', 'backend'].map(name => [
+      'trivy', 'image', '--image-src', 'docker', '--scanners', 'vuln',
+      '--severity', 'CRITICAL', '--exit-code', '1', '--disable-telemetry',
+      `registry.example/olconet-${name}:${tag}`,
+    ]),
+  ];
+  const macBuild = [['pnpm', 'build'], [...mac, 'build', ...services]];
+  const macRun = [[...mac, 'run', '--rm', '--no-deps', 'migrate'], [...mac, 'up', '-d', '--wait', '--no-build', ...services]];
+  const pushes = [['git', 'push'], ['git', 'push', '--tag']];
   for (const [name, expected] of [
-    ['docker:build:mac', [[...mac, 'build', ...services]]],
-    ['docker:run:mac', [[...mac, 'run', '--rm', '--no-deps', 'migrate'], [...mac, 'up', '-d', '--wait', '--no-build', ...services]]],
+    ['docker:build:mac', macBuild],
+    ['docker:run:mac', macRun],
     ['docker:build:synology', [[...synology, 'build', ...services]]],
     ['docker:push:synology', [[...synology, 'push', ...services]]],
-    ['docker:build-push:synology', [[...synology, 'build', ...services], [...synology, 'push', ...services]]],
+    ['postversion', [...pushes, ...macBuild, ...scan(mac, 'test'), ...macRun]],
+    ['docker:prod', [[...synology, 'build', ...services], ...scan(synology, 'latest'), [...synology, 'push', ...services]]],
   ]) {
     const { result, commands } = run(name);
     assert.equal(result.status, 0, result.stderr || result.stdout);
     assert.deepEqual(commands, expected, name);
   }
-  for (const [name, fail] of [['docker:run:mac', 'run'], ['docker:build-push:synology', 'build']]) {
+  for (const [name, fail, expected] of [
+    ['docker:run:mac', 'run', [macRun[0]]],
+    ['docker:prod', 'build', [[...synology, 'build', ...services]]],
+    ['postversion', 'build', [...pushes, ['pnpm', 'build']]],
+    ['postversion', 'scan', [...pushes, ...macBuild, ...scan(mac, 'test').slice(0, 2)]],
+    ['docker:prod', 'scan', [[...synology, 'build', ...services], ...scan(synology, 'latest').slice(0, 2)]],
+    ['docker:prod', 'registry.example/olconet-backend:latest',
+      [[...synology, 'build', ...services], ...scan(synology, 'latest')]],
+    ['docker:prod', 'config', [[...synology, 'build', ...services], scan(synology, 'latest')[0]]],
+    ['docker:prod', 'empty-config', [[...synology, 'build', ...services], scan(synology, 'latest')[0]]],
+  ]) {
     const { result, commands } = run(name, fail);
     assert.notEqual(result.status, 0);
-    assert.equal(commands.length, 1, 'Nach Fehlern duerfen weder Container gestartet noch Images gepusht werden.');
+    assert.deepEqual(commands, expected, `${name}: ${fail} darf weder Start noch Push zulassen.`);
+  }
+  rmSync(join(directory, 'trivy'));
+  symlinkSync(process.execPath, join(directory, 'node'));
+  for (const [name, expected] of [
+    ['postversion', [...pushes, ...macBuild, scan(mac, 'test')[0]]],
+    ['docker:prod', [[...synology, 'build', ...services], scan(synology, 'latest')[0]]],
+  ]) {
+    const { result, commands } = run(name, '', directory);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /ENOENT/);
+    assert.deepEqual(commands, expected, 'Fehlendes Trivy darf weder Start noch Push zulassen.');
   }
 });
 

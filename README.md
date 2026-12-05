@@ -55,7 +55,9 @@ bleibt 8080; der bestehende PostgreSQL-Port bleibt ebenfalls unveraendert.
 Ohne `DATABASE_URL` startet das Backend absichtlich nicht. Liveness benoetigt
 keine Datenbankverbindung; Readiness liefert HTTP 503, solange PostgreSQL
 nicht erreichbar ist. Readiness prueft derzeit die Verbindung, nicht den
-Migrationsstand. Die Homepage wird statisch gebaut und laedt aktuelle
+Migrationsstand. Die Docker-Images pruefen standardmaessig `/health/ready`
+auf dem konfigurierten `PORT`; Compose kann diese Healthchecks ueberschreiben.
+Die Homepage wird statisch gebaut und laedt aktuelle
 Reiseberichte im Browser aus der Public-API; der RSS-Feed wird serverseitig
 aus PostgreSQL erzeugt. Die Verwaltung greift ueber ihren Same-Origin-Proxy
 auf das Backend zu. Fuer den Login genau
@@ -936,6 +938,8 @@ Datenbank und Upload-Mounts bleiben unveraendert.
 Die drei App-Container laufen als Nicht-Root mit schreibgeschuetztem
 Dateisystem und temporaerem `/tmp`. Intern verwenden sie Port 8080; auf dem
 Host sind nur 127.0.0.1:18431–18433 gebunden. Keine `.env` gelangt ins Image.
+Homepage und Verwaltung verwenden Node.js 24 auf Debian Trixie Slim mit
+neuerer zlib-Version, damit CVE-2023-45853 im Trivy-Scan nicht mehr gemeldet wird.
 Das Backend-Image enthaelt Prisma CLI fuer den separat gestarteten
 Migrationscontainer und die Kontoeinrichtungs-CLI. Die Dateien `apps/backend/.env` (pnpm) und
 `.env.docker.*` (Compose) sind getrennte Konfigurationen.
@@ -947,6 +951,7 @@ Package-Scripts aus dem Projektwurzelverzeichnis verwendet werden:
 
 ```sh
 pnpm docker:build:mac
+pnpm docker:scan:mac
 pnpm docker:run:mac
 ```
 
@@ -959,6 +964,16 @@ Ein vorhandenes Verwaltungskonto wird weiterverwendet. Vor dem ersten Run
 die Datenbankverbindung konfigurieren; ein Konto bei Bedarf mit dem unten
 gezeigten `create-admin`-Befehl anlegen. Lokale Dev-Services vorher beenden,
 da dieselben Ports verwendet werden.
+
+Trivy muss lokal installiert und im `PATH` verfuegbar sein. **Scan** prueft
+alle drei lokal gebauten Images mit den Image-Namen und Tags aus Compose.
+CRITICAL-Schwachstellen sowie Fehler beim Scan brechen den Ablauf ab;
+HIGH und niedrigere Schweregrade blockieren nicht. Die Trivy-Datenbank wird
+standardmaessig aktualisiert; fuer den Scan ist daher Internetzugang erforderlich.
+`pnpm version patch` fuehrt ueber `postversion` nach den bestehenden Git-Pushes
+Build, Scan und erst bei erfolgreichem Scan Migrationen und Containerstart aus.
+Direkte Build- und Run-Befehle bleiben unabhaengig; beim manuellen Ablauf
+den Scan wie oben zwischen Build und Run ausfuehren.
 
 ```sh
 cp infrastructure/env.mac.example .env.docker.mac
@@ -1064,15 +1079,17 @@ beispielsweise mit `docker login` fuer Docker Hub. Zugangsdaten nicht in
 Package-Scripts oder Env-Vorlagen hinterlegen.
 
 ```sh
-pnpm docker:build-push:synology
+pnpm docker:prod
 ```
 
-Das Script baut die drei App-Images und pusht sie nur nach erfolgreichem
-Build. Es startet keine Container und fuehrt keine Migrationen auf dem NAS
+Das Script baut die drei App-Images, scannt sie erneut mit Trivy und pusht
+sie nur nach erfolgreichem Build und Scan ohne CRITICAL-Schwachstellen.
+Scan-Fehler verhindern ebenfalls den Push. Es startet keine Container und fuehrt keine Migrationen auf dem NAS
 aus. Build und Push lassen sich auch getrennt ausfuehren:
 
 ```sh
 pnpm docker:build:synology
+pnpm docker:scan:synology
 pnpm docker:push:synology
 ```
 
