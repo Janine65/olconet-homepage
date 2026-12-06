@@ -22,7 +22,7 @@ const contentTypes = {
 };
 
 const cspBase = "default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'";
-const cspAdmin = `${cspBase}; script-src 'self'`;
+const cspAdmin = `${cspBase}; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com`;
 const cspHomepage = `${cspBase}; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com`;
 const permissionsPolicy = 'camera=(), microphone=(), geolocation=(), payment=(), usb=()';
 

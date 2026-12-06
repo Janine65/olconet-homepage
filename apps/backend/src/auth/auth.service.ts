@@ -1,8 +1,13 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { BadRequestException, HttpException, HttpStatus, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, HttpException, HttpStatus, Inject, Injectable, Logger, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
 import { hashPassword, verifyPassword } from './password';
 import { Prisma } from '../generated/prisma/client';
+import { createSmtpTransport, readContactSettings } from '../contact.service';
+import {
+  authenticatorUri, consumeBackupCode, createBackupCodes, decryptSecret, digest, encryptSecret, equalHash,
+  isDevelopment, newChallenge, newEmailCode, newSecret, validateMfaConfiguration, verifyTotp,
+} from './mfa';
 
 export const SESSION_SECONDS = 8 * 60 * 60;
 export const SESSION_COOKIE = 'olconet_session';
@@ -23,6 +28,7 @@ export function sessionToken(cookie: string | undefined) {
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
   private async limit(key: string, maximum: number, message = 'Zu viele Anmeldeversuche. Bitte in 15 Minuten erneut versuchen.') {
@@ -51,6 +57,32 @@ export class AuthService {
     return row?.passwordHash;
   }
 
+  private async sendEnrolmentCode(email: string, code: string) {
+    const settings = readContactSettings(process.env);
+    if (!settings.smtpHost || !settings.smtpUser || !settings.smtpPassword || !settings.smtpFrom) {
+      this.logger.error('SMTP für die 2FA-Einrichtung ist nicht konfiguriert.');
+      throw new ServiceUnavailableException('Bestätigungsmail derzeit nicht verfügbar.');
+    }
+    try {
+      await createSmtpTransport(settings).sendMail({
+        from: settings.smtpFrom, to: email, subject: 'olconet: Bestätigung der 2FA-Einrichtung',
+        text: `Dein Bestätigungscode lautet: ${code}\nEr ist zehn Minuten gültig.`,
+      });
+    } catch {
+      this.logger.error('Bestätigungsmail für die 2FA-Einrichtung konnte nicht gesendet werden.');
+      throw new ServiceUnavailableException('Bestätigungsmail konnte nicht gesendet werden.');
+    }
+  }
+
+  private async createSession(db: Prisma.TransactionClient, user: AuthUser, previousToken: string | null, level: 'mfa' | 'development') {
+    const token = randomBytes(32).toString('base64url');
+    const expiresAt = new Date(Date.now() + SESSION_SECONDS * 1000);
+    await db.adminSession.deleteMany({ where: { expiresAt: { lte: new Date() } } });
+    if (previousToken) await db.adminSession.deleteMany({ where: { tokenHash: tokenHash(previousToken) } });
+    await db.adminSession.create({ data: { tokenHash: tokenHash(token), userId: user.id, expiresAt, authLevel: level } });
+    return { token, user };
+  }
+
   async login(email: string, password: string, previousToken: string | null) {
     await this.prisma.loginThrottle.deleteMany({ where: { expiresAt: { lte: new Date() } } });
     // Persistente globale und kontobezogene Limits gelten auch nach Neustarts.
@@ -60,18 +92,94 @@ export class AuthService {
     if (!await verifyPassword(password, user?.passwordHash ?? null) || !user) {
       throw new UnauthorizedException('E-Mail-Adresse oder Passwort ist falsch.');
     }
-    const token = randomBytes(32).toString('base64url');
-    const expiresAt = new Date(Date.now() + SESSION_SECONDS * 1000);
-    await this.prisma.$transaction(async (db) => {
+    if (!isDevelopment()) {
+      validateMfaConfiguration();
+      const state = await this.prisma.adminMfa.findUnique({ where: { userId: user.id } });
+      if (!state?.secret) await this.limit(`mfa-email:${user.id}`, 3, 'Bitte vor einer neuen Bestätigungsmail warten.');
+    }
+    return this.prisma.$transaction(async (db) => {
       // Kein Login mit einem Hash, der inzwischen durch Wechsel oder Reset ersetzt wurde.
       if (await this.lockPassword(db, user.id) !== user.passwordHash) {
         throw new UnauthorizedException('E-Mail-Adresse oder Passwort ist falsch.');
       }
-      await db.adminSession.deleteMany({ where: { expiresAt: { lte: new Date() } } });
-      if (previousToken) await db.adminSession.deleteMany({ where: { tokenHash: tokenHash(previousToken) } });
-      await db.adminSession.create({ data: { tokenHash: tokenHash(token), userId: user.id, expiresAt } });
+      const publicUser = { id: user.id, email: user.email, displayName: user.displayName };
+      if (isDevelopment()) {
+        return { stage: 'complete' as const, ...(await this.createSession(db, publicUser, previousToken, 'development')) };
+      }
+      const current = await db.adminUser.findUnique({ where: { id: user.id } });
+      if (!current || current.passwordHash !== user.passwordHash || current.email !== user.email) {
+        throw new UnauthorizedException('E-Mail-Adresse oder Passwort ist falsch.');
+      }
+      const state = await db.adminMfa.findUnique({ where: { userId: user.id } });
+      const challenge = newChallenge();
+      const stage = state?.secret ? 'totp' as const : 'email' as const;
+      const code = stage === 'email' ? newEmailCode() : null;
+      const data = {
+        challengeHash: digest(challenge), challengeExpires: new Date(Date.now() + 10 * 60 * 1000),
+        challengeContext: digest(`${current.id}\0${current.email}\0${current.passwordHash}`),
+        challengeStage: stage, emailCodeHash: code ? digest(`${challenge}:${code}`) : null, pendingSecret: null,
+      };
+      await db.adminMfa.upsert({ where: { userId: user.id }, create: { userId: user.id, ...data }, update: data });
+      if (code) await this.sendEnrolmentCode(current.email, code);
+      return { stage, challenge };
+    }, { timeout: 45_000 });
+  }
+
+  async verifyChallenge(challenge: string, code: string, previousToken: string | null) {
+    await this.limit('mfa:global', 100);
+    const hash = digest(challenge);
+    const existing = await this.prisma.adminMfa.findUnique({ where: { challengeHash: hash } });
+    if (!existing) throw new UnauthorizedException('Anmeldung abgelaufen. Bitte erneut anmelden.');
+    await this.limit(`mfa:${existing.userId}`, 5, 'Zu viele Versuche. Bitte in 15 Minuten erneut versuchen.');
+    const result = await this.prisma.$transaction(async db => {
+      await this.lockPassword(db, existing.userId);
+      const user = await db.adminUser.findUnique({ where: { id: existing.userId } });
+      const state = await db.adminMfa.findUnique({ where: { userId: existing.userId } });
+      if (!user || !state || state.challengeHash !== hash || !state.challengeExpires ||
+          state.challengeExpires <= new Date() ||
+          state.challengeContext !== digest(`${user.id}\0${user.email}\0${user.passwordHash}`)) {
+        throw new UnauthorizedException('Anmeldung abgelaufen. Bitte erneut anmelden.');
+      }
+      if (state.challengeStage === 'email') {
+        if (!state.emailCodeHash || !equalHash(state.emailCodeHash, digest(`${challenge}:${code}`))) {
+          throw new BadRequestException('Der Code ist ungültig oder wurde bereits verwendet.');
+        }
+        const secret = newSecret();
+        await db.adminMfa.update({
+          where: { userId: user.id }, data: {
+            pendingSecret: encryptSecret(secret, user.id), emailCodeHash: null, challengeStage: 'setup',
+          },
+        });
+        return { stage: 'setup' as const, challenge, secret, uri: authenticatorUri(secret, user.email) };
+      }
+      if (state.challengeStage !== 'setup' && state.challengeStage !== 'totp') {
+        throw new UnauthorizedException('Anmeldung abgelaufen. Bitte erneut anmelden.');
+      }
+      const encrypted = state.challengeStage === 'setup' ? state.pendingSecret : state.secret;
+      if (!encrypted) throw new UnauthorizedException('Anmeldung abgelaufen. Bitte erneut anmelden.');
+      const step = await verifyTotp(decryptSecret(encrypted, user.id), code, state.lastStep);
+      const remaining = state.challengeStage === 'totp' ? consumeBackupCode(code, state.backupHashes) : null;
+      if (step === null && remaining === null) {
+        throw new BadRequestException('Der Code ist ungültig oder wurde bereits verwendet.');
+      }
+      const backup = state.challengeStage === 'setup' ? createBackupCodes() : null;
+      await db.adminMfa.update({
+        where: { userId: user.id },
+        data: {
+          secret: state.challengeStage === 'setup' ? encrypted : state.secret,
+          backupHashes: backup?.hashes ?? remaining ?? state.backupHashes,
+          lastStep: step ?? state.lastStep,
+          challengeHash: null, challengeExpires: null, challengeContext: null, challengeStage: null,
+          emailCodeHash: null, pendingSecret: null,
+        },
+      });
+      const session = await this.createSession(db, { id: user.id, email: user.email, displayName: user.displayName }, previousToken, 'mfa');
+      return { stage: 'complete' as const, ...session, backupCodes: backup?.codes ?? null };
     });
-    return { token, user: { id: user.id, email: user.email, displayName: user.displayName } };
+    if (result.stage === 'complete') {
+      await this.prisma.loginThrottle.deleteMany({ where: { key: `mfa:${existing.userId}` } });
+    }
+    return result;
   }
 
   async changePassword(id: string, token: string | null, currentPassword: string, newPassword: string) {
@@ -101,9 +209,13 @@ export class AuthService {
     if (!token) return null;
     const session = await this.prisma.adminSession.findUnique({
       where: { tokenHash: tokenHash(token) },
-      include: { user: { select: publicUserSelect } },
+      include: { user: { select: { ...publicUserSelect, mfa: { select: { secret: true } } } } },
     });
-    return session && session.expiresAt > new Date() ? session.user : null;
+    if (!session || session.expiresAt <= new Date()) return null;
+    if (session.authLevel !== 'mfa' && !(session.authLevel === 'development' && isDevelopment())) return null;
+    if (session.authLevel === 'mfa' && !session.user.mfa?.secret) return null;
+    const { mfa: _mfa, ...user } = session.user;
+    return user;
   }
 
   async logout(token: string | null) {

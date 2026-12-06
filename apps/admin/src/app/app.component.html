@@ -33,13 +33,60 @@
           <p class="success" role="status">Das Passwort wurde geändert. Bitte mit dem neuen Passwort anmelden.</p>
         }
         <p>Verwaltungskonten werden ausschliesslich durch die Betreiberin eingerichtet.</p>
-        <form #loginForm="ngForm" (ngSubmit)="login()">
-          <label for="email">E-Mail-Adresse</label>
-          <input id="email" name="email" type="email" autocomplete="username" required maxlength="254" [(ngModel)]="email" [disabled]="busy()">
-          <label for="password">Passwort</label>
-          <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="128" [(ngModel)]="password" [disabled]="busy()">
-          <button type="submit" [disabled]="busy() || loginForm.invalid">{{ busy() ? 'Anmeldung läuft ...' : 'Anmelden' }}</button>
-        </form>
+        <div [hidden]="stage() !== 'credentials'">
+          <form #loginForm="ngForm" (ngSubmit)="login()">
+            <label for="email">E-Mail-Adresse</label>
+            <input id="email" name="email" type="email" autocomplete="username" required maxlength="254" [(ngModel)]="email" [disabled]="busy()">
+            <label for="password">Passwort</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="128" [(ngModel)]="password" [disabled]="busy()">
+            <div #turnstileWidget></div>
+            <button type="submit" [disabled]="busy() || loginForm.invalid || !turnstileToken()">{{ busy() ? 'Anmeldung läuft ...' : 'Anmelden' }}</button>
+          </form>
+        </div>
+        @if (stage() !== 'credentials') {
+          <section class="mfa-panel" aria-labelledby="mfa-heading">
+            <h2 id="mfa-heading">Zwei-Faktor-Authentifizierung</h2>
+            @if (stage() === 'email') {
+              <p>Wir haben einen Bestätigungscode an deine E-Mail-Adresse gesendet.</p>
+            }
+            @if (stage() === 'setup') {
+              @if (qrCodeUrl()) {
+                <p>Scanne diesen QR-Code mit deiner Authenticator-App:</p>
+                <img class="mfa-qr" [src]="qrCodeUrl()" alt="QR-Code zur Einrichtung der Authenticator-App">
+              }
+              @if (qrCodeError()) {
+                <p role="alert">{{ qrCodeError() }}</p>
+              }
+              <p>Alternativ kannst du dein Konto mit diesem Schlüssel manuell einrichten:</p>
+              <p class="mfa-secret"><code>{{ secret() }}</code></p>
+              <p>Gib anschliessend den sechsstelligen Code aus der App ein.</p>
+            }
+            @if (stage() === 'totp') {
+              <p>Gib den Code aus deiner Authenticator-App oder einen Wiederherstellungscode ein.</p>
+            }
+            @if (stage() === 'email' || stage() === 'setup' || stage() === 'totp') {
+              <form #verifyForm="ngForm" (ngSubmit)="verify()">
+                <label for="code">Bestätigungscode</label>
+                <input id="code" name="code" class="mfa-code" autocomplete="one-time-code" required maxlength="64" [(ngModel)]="code" [disabled]="busy()">
+                <div class="mfa-actions">
+                  <button type="submit" [disabled]="busy() || verifyForm.invalid">Bestätigen</button>
+                  <button type="button" class="secondary" [disabled]="busy()" (click)="restartLogin()">Abbrechen</button>
+                </div>
+              </form>
+            }
+            @if (stage() === 'backup') {
+              <p>Speichere diese Wiederherstellungscodes sicher. Jeder Code kann nur einmal verwendet werden. Sie werden nicht erneut angezeigt.</p>
+              <ul>
+                @for (backup of backupCodes(); track backup) {
+                  <li><code>{{ backup }}</code></li>
+                }
+              </ul>
+              <div class="mfa-actions">
+                <button type="button" (click)="finishEnrolment()">Ich habe die Codes gespeichert</button>
+              </div>
+            }
+          </section>
+        }
         <p>Sitzungen enden nach acht Stunden, beim Abmelden oder bei einem Passwortwechsel.</p>
         @if (error()) {
           <button type="button" class="secondary" (click)="restore()" [disabled]="busy()">Sitzung erneut prüfen</button>

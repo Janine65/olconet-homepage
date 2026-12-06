@@ -30,6 +30,7 @@ interface TurnstileResult {
   success?: boolean;
   action?: string;
   hostname?: string;
+  'error-codes'?: unknown;
 }
 
 export function readContactSettings(env: NodeJS.ProcessEnv): ContactSettings {
@@ -67,8 +68,9 @@ export function validateContactMessage(value: unknown): ContactMessage {
 
 export async function verifyTurnstile(
   token: string,
-  settings: ContactSettings,
+  settings: Pick<ContactSettings, 'secretKey'>,
   fetcher: typeof fetch = fetch,
+  expected = { action: 'contact', hostname: new URL(process.env['SITE_URL'] ?? '').hostname },
 ): Promise<void> {
   const form = new FormData();
   form.set('secret', settings.secretKey);
@@ -95,10 +97,33 @@ export async function verifyTurnstile(
     logger.error('Cloudflare Turnstile hat eine ungültige Antwort geliefert.');
     throw new ServiceUnavailableException('Der Spam-Schutz ist vorübergehend nicht erreichbar. Bitte später erneut versuchen.');
   }
-  const expectedHostname = new URL(process.env['SITE_URL'] ?? '').hostname;
-  if (result.success !== true || result.action !== 'contact' || result.hostname !== expectedHostname) {
+  if (!result || typeof result !== 'object' || typeof result.success !== 'boolean' ||
+      (result['error-codes'] !== undefined &&
+        (!Array.isArray(result['error-codes']) || !result['error-codes'].every((code: unknown) => typeof code === 'string')))) {
+    logger.error('Cloudflare Turnstile hat eine ungültige Antwort geliefert.');
+    throw new ServiceUnavailableException('Der Spam-Schutz ist vorübergehend nicht erreichbar. Bitte später erneut versuchen.');
+  }
+  if (Array.isArray(result['error-codes']) &&
+      result['error-codes'].some(code => ['missing-input-secret', 'invalid-input-secret', 'internal-error'].includes(code))) {
+    logger.error('Cloudflare Turnstile ist falsch konfiguriert oder nicht verfügbar.');
+    throw new ServiceUnavailableException('Der Spam-Schutz ist vorübergehend nicht erreichbar. Bitte später erneut versuchen.');
+  }
+  if (result.success !== true || result.action !== expected.action || result.hostname !== expected.hostname) {
     throw new BadRequestException('Bitte bestätige den Spam-Schutz erneut.');
   }
+}
+
+export function createSmtpTransport(settings: ContactSettings) {
+  return nodemailer.createTransport({
+    host: settings.smtpHost,
+    port: settings.smtpPort,
+    secure: settings.smtpPort === 465,
+    requireTLS: settings.smtpPort !== 465,
+    auth: { user: settings.smtpUser, pass: settings.smtpPassword },
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 15000,
+  });
 }
 
 export function consumeContactRateLimit(emailAttempts: Map<string, number[]>, email: string, now = Date.now()) {
@@ -124,16 +149,7 @@ export function consumeContactRateLimit(emailAttempts: Map<string, number[]>, em
 export class ContactService {
   private readonly settings = readContactSettings(process.env);
   private readonly transporter = this.settings.enabled
-    ? nodemailer.createTransport({
-      host: this.settings.smtpHost,
-      port: this.settings.smtpPort,
-      secure: this.settings.smtpPort === 465,
-      requireTLS: this.settings.smtpPort !== 465,
-      auth: { user: this.settings.smtpUser, pass: this.settings.smtpPassword },
-      connectionTimeout: 10000,
-      greetingTimeout: 10000,
-      socketTimeout: 15000,
-    })
+    ? createSmtpTransport(this.settings)
     : undefined;
   private readonly emailAttempts = new Map<string, number[]>();
 

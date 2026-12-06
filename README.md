@@ -128,6 +128,42 @@ Kommandozeilenargument oder in der Shell-History uebergeben. Fuer automatisierte
 Einrichtung akzeptiert der Befehl `--password-stdin`; ein Secret dann aus
 einer geschuetzten Datei oder einem Secret-Manager an stdin uebergeben.
 
+### Turnstile und Zwei-Faktor-Anmeldung
+
+Fuer die Verwaltung ein Cloudflare-Turnstile-Widget fuer den Host von
+`ADMIN_ORIGIN` konfigurieren und dessen Schluessel als
+`ADMIN_TURNSTILE_SITE_KEY` und `ADMIN_TURNSTILE_SECRET_KEY` setzen. Diese
+Schluessel sind unabhaengig vom Kontaktformular. Turnstile wird auch im
+Entwicklungsmodus geprueft.
+
+Ausserhalb des Entwicklungsmodus ist eine Authenticator-App verpflichtend.
+Vor der ersten Einrichtung werden `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`,
+`SMTP_PASSWORD` und `SMTP_FROM` fuer den Versand des Bestaetigungscodes an
+die Konto-E-Mail-Adresse benoetigt. Der SMTP-Zugang wird mit dem
+Kontaktformular geteilt. Fuer die Verschluesselung der Authenticator-Schluessel
+`MFA_ENCRYPTION_KEY` einmalig erzeugen und dauerhaft geheim aufbewahren:
+
+```sh
+openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n'
+```
+
+Der Schluessel muss bei Neustarts und Deployments unveraendert bleiben; sein
+Verlust oder Austausch macht bestehende Authenticator-Schluessel unlesbar.
+Bei der ersten Anmeldung E-Mail-Code bestaetigen, den QR-Code mit der
+Authenticator-App scannen oder den Schluessel manuell eintragen und den
+App-Code bestaetigen. Der QR-Code wird lokal im Browser erzeugt, ohne
+externen Dienst. Die danach
+einmalig angezeigten Wiederherstellungscodes sicher aufbewahren; jeder Code
+funktioniert nur einmal.
+
+Vor dem Einsatz die Datenbankmigrationen mit `pnpm db:deploy` bzw. dem
+Compose-Migrationsdienst ausfuehren. Die MFA-Migration beendet vorhandene
+Verwaltungssitzungen; alle Personen muessen sich erneut anmelden.
+`NODE_ENV=development` deaktiviert ausschliesslich 2FA, sofern `APP_ENV`
+nicht `production` ist. Entwicklungs-Sitzungen gelten nicht ausserhalb
+dieses Modus. Die Docker-Compose-Konfigurationen setzen `NODE_ENV=production`
+und verlangen daher auch lokal 2FA.
+
 Unter **Konto → Passwort ändern** können angemeldete Personen ihr eigenes
 Passwort ändern. Dafür ist das bisherige Passwort erforderlich. Nach dem Wechsel
 werden alle Sitzungen dieses Kontos beendet; andere Konten bleiben angemeldet.
@@ -187,8 +223,9 @@ Schreibende API-Anfragen benoetigen die exakte Origin, JSON und
 `X-Olconet-Request: 1` als CSRF-Schutz. CORS ist nicht freigeschaltet.
 Der Angular-Entwicklungsserver und der Admin-Container leiten nur `/api/*`
 an das Backend weiter. Weitere Backend-Endpunkte sind standardmaessig durch
-einen globalen Sitzungs-Guard geschuetzt; nur Health, Login und Logout sind
-explizit oeffentlich (Logout bleibt CSRF-geschuetzt).
+einen globalen Sitzungs-Guard geschuetzt; Health, Turnstile-Konfiguration,
+Login, 2FA-Verifikation und Logout sind explizit oeffentlich
+(schreibende Anfragen bleiben CSRF-geschuetzt).
 
 Innerhalb von 15 Minuten sind maximal zehn Login-Anfragen pro
 normalisierter E-Mail-Adresse und 100 insgesamt erlaubt, einschliesslich
@@ -198,7 +235,9 @@ es gibt keine ungesicherte HTTP-Entsperrfunktion.
 
 | API | Zweck |
 | --- | --- |
-| `POST /api/auth/login` | Login mit JSON `{ "email": "...", "password": "..." }` |
+| `GET /api/auth/turnstile` | Oeffentlichen Site-Key fuer den Login abrufen |
+| `POST /api/auth/login` | Login mit JSON `{ "email": "...", "password": "...", "turnstileToken": "..." }`; ausserhalb der Entwicklung beginnt die 2FA-Challenge |
+| `POST /api/auth/verify` | Challenge mit E-Mail-, Authenticator- oder Wiederherstellungscode fortsetzen |
 | `GET /api/auth/me` | Angemeldetes Konto ohne Passwort-Hash |
 | `POST /api/auth/password` | Eigenes Passwort mit JSON `{ "currentPassword": "...", "newPassword": "..." }` wechseln; alle Sitzungen des Kontos beenden |
 | `POST /api/auth/logout` | Sitzung widerrufen und Cookie entfernen |

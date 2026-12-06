@@ -7,6 +7,9 @@ import { AppModule } from '../src/app.module';
 import { configureHttp } from '../src/http';
 import { PrismaService } from '../src/prisma.service';
 import { hashPassword } from '../src/auth/password';
+import { installTurnstileMock } from './turnstile-mock';
+
+installTurnstileMock();
 
 interface Report { id: string; slug: string; version: number; status: string; publishedAt: string | null; contentHtml: string; authorId: string; }
 
@@ -28,7 +31,7 @@ test('Reisebericht-Lebenszyklus in isoliertem PostgreSQL', async (t) => {
   const base = await app.getUrl();
   const headers = { Origin: 'http://localhost:18432', 'Content-Type': 'application/json', 'X-Olconet-Request': '1' };
   const loggedIn = await fetch(`${base}/api/auth/login`, {
-    method: 'POST', headers, body: JSON.stringify({ email: admin.email, password: 'Travel-test-password!' }),
+    method: 'POST', headers, body: JSON.stringify({ email: admin.email, password: 'Travel-test-password!', turnstileToken: 'test-token' }),
   });
   assert.equal(loggedIn.status, 200);
   const cookie = loggedIn.headers.get('set-cookie')!.split(';')[0];

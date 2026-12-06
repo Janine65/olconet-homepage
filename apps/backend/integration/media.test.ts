@@ -9,6 +9,9 @@ import { AppModule } from '../src/app.module';
 import { configureHttp } from '../src/http';
 import { PrismaService } from '../src/prisma.service';
 import { hashPassword } from '../src/auth/password';
+import { installTurnstileMock } from './turnstile-mock';
+
+installTurnstileMock();
 import { MAX_UPLOAD_BYTES } from '../src/media/image';
 
 test('Bildverwaltung mit isolierter Datenbank und Upload-Speicher', async (t) => {
@@ -34,7 +37,7 @@ test('Bildverwaltung mit isolierter Datenbank und Upload-Speicher', async (t) =>
   } });
   const headers = { Origin: 'http://localhost:18432', 'Content-Type': 'application/json', 'X-Olconet-Request': '1' };
   const login = await fetch(`${base}/api/auth/login`, { method: 'POST', headers,
-    body: JSON.stringify({ email: admin.email, password: 'Media-test-password!' }) });
+    body: JSON.stringify({ email: admin.email, password: 'Media-test-password!', turnstileToken: 'test-token' }) });
   assert.equal(login.status, 200);
   const cookie = login.headers.get('set-cookie')!.split(';')[0];
   const post = (path: string, body: object) => fetch(`${base}${path}`, { method: 'POST',

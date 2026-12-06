@@ -10,8 +10,12 @@ test('Historische SQL-Migrationen entsprechen den zugehörigen Prisma-Modellen',
   t.after(() => rmSync(directory, { recursive: true }));
   const baseline = join(directory, 'baseline.prisma');
   const schema = readFileSync('prisma/schema.prisma', 'utf8');
+  const schemaBeforeMfa = schema
+    .replace(/\nmodel AdminMfa \{[\s\S]*?\n\}\n/, '\n')
+    .replace(/^.*\bmfa\s+AdminMfa\?.*\n/gm, '')
+    .replace(/^.*\bauthLevel\s+String.*\n/gm, '');
   const reportImagesSchema = join(directory, 'report-images.prisma');
-  const historical = schema
+  const historical = schemaBeforeMfa
     .replace(/\nmodel VisitorSession \{[\s\S]*?\n\}\n/, '\n')
     .replace(/\nmodel VisitorPageView \{[\s\S]*?\n\}\n/, '\n')
     .replace(/^.*\b(?:titleEn|excerptEn|destinationEn|altTextEn|descriptionEn|contentHtmlEn|captionEn)\s+String.*\n/gm, '')
@@ -53,7 +57,7 @@ test('Historische SQL-Migrationen entsprechen den zugehörigen Prisma-Modellen',
   createdAt DateTime @default(now()) @db.Timestamptz(3)
 }
 `;
-  const noVisitors = schema
+  const noVisitors = schemaBeforeMfa
     .replace(/\nmodel VisitorSession \{[\s\S]*?\n\}\n/, '\n')
     .replace(/\nmodel VisitorPageView \{[\s\S]*?\n\}\n/, '\n');
   const oldVisitorSchema = noVisitors.replace('model TravelReport {', `${previousVisitorModel}\nmodel TravelReport {`);
@@ -61,7 +65,9 @@ test('Historische SQL-Migrationen entsprechen den zugehörigen Prisma-Modellen',
   writeFileSync(beforeAnalytics, oldVisitorSchema);
   assert.deepEqual(statements(diff(['--from-schema', beforeVisitors], beforeAnalytics)),
     statements(readFileSync('prisma/migrations/20261031110000_visitor_sessions/migration.sql', 'utf8')));
-  assert.deepEqual(statements(diff(['--from-schema', beforeAnalytics], 'prisma/schema.prisma')),
+  const priorMfa = join(directory, 'prior-mfa.prisma');
+  writeFileSync(priorMfa, schemaBeforeMfa);
+  assert.deepEqual(statements(diff(['--from-schema', beforeAnalytics], priorMfa)),
     statements(readFileSync('prisma/migrations/20261115090000_visitor_analytics/migration.sql', 'utf8')));
 });
 

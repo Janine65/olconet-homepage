@@ -47,6 +47,16 @@ test('Turnstile-Token werden serverseitig mit Hostname und Aktion verifiziert', 
     assert.equal(requestBody.get('secret'), 'secret-test');
     await assert.rejects(verifyTurnstile('challenge-token', settings, async () =>
       Response.json({ success: true, action: 'other', hostname: 'www.olconet.com' })));
+    const login = { action: 'login', hostname: 'admin.olconet.com' };
+    await verifyTurnstile('challenge-token', settings, async () =>
+      Response.json({ success: true, ...login }), login);
+    for (const result of [
+      { success: true, action: 'contact', hostname: login.hostname },
+      { success: true, action: 'login', hostname: 'other.olconet.com' },
+      { success: false, action: 'login', hostname: login.hostname },
+    ]) {
+      await assert.rejects(verifyTurnstile('challenge-token', settings, async () => Response.json(result), login));
+    }
   } finally {
     if (previousSiteUrl === undefined) delete process.env['SITE_URL'];
     else process.env['SITE_URL'] = previousSiteUrl;

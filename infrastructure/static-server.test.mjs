@@ -41,8 +41,7 @@ test('static server serves pages without exposing private files', async (t) => {
   assert.equal(await page.text(), '<h1>olconet</h1>');
   assert.match(page.headers.get('permissions-policy'), /^camera=\(\), microphone=\(\)/);
   const adminCsp = page.headers.get('content-security-policy');
-  assert.match(adminCsp, /script-src 'self'$/);
-  assert.doesNotMatch(adminCsp, /cloudflare/);
+  assert.match(adminCsp, /script-src 'self' https:\/\/challenges\.cloudflare\.com; frame-src https:\/\/challenges\.cloudflare\.com$/);
   const head = await fetch(base, { method: 'HEAD' });
   assert.equal(head.status, 200);
   assert.equal(head.headers.get('content-length'), '16');

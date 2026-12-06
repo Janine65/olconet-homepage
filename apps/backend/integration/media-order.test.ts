@@ -7,6 +7,9 @@ import { AppModule } from '../src/app.module';
 import { configureHttp } from '../src/http';
 import { PrismaService } from '../src/prisma.service';
 import { hashPassword } from '../src/auth/password';
+import { installTurnstileMock } from './turnstile-mock';
+
+installTurnstileMock();
 
 interface OrderPage { items: { id: string; title: string; position: number }[]; total: number; token: string; }
 
@@ -30,7 +33,7 @@ test('Kategorie-Reihenfolge mit mehr als einer Bildseite', async t => {
   const base = await app.getUrl();
   const headers = { Origin: 'http://localhost:18432', 'X-Olconet-Request': '1', 'Content-Type': 'application/json' };
   const login = await fetch(`${base}/api/auth/login`, { method: 'POST', headers,
-    body: JSON.stringify({ email: user.email, password: 'Order-test-password!' }) });
+    body: JSON.stringify({ email: user.email, password: 'Order-test-password!', turnstileToken: 'test-token' }) });
   assert.equal(login.status, 200);
   const cookie = login.headers.get('set-cookie')!.split(';')[0];
   const get = (path: string, auth = true) => fetch(`${base}${path}`, { headers: auth ? { Cookie: cookie } : {} });

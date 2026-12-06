@@ -11,6 +11,9 @@ import { AppModule } from '../src/app.module';
 import { configureHttp } from '../src/http';
 import { PrismaService } from '../src/prisma.service';
 import { hashPassword } from '../src/auth/password';
+import { installTurnstileMock } from './turnstile-mock';
+
+installTurnstileMock();
 
 interface PageInput { id: string; title: string; contentHtml: string; galleryImages: { assetId: string; caption: string }[]; }
 interface Report { id: string; version: number; status: string; pages: { id: string; title: string; status: string }[]; }
@@ -30,7 +33,7 @@ test('Mehrseitige Reiseberichte mit einzeln veröffentlichten Seiten', async t =
   const base = await app.getUrl();
   const headers = { Origin: 'http://localhost:18432', 'Content-Type': 'application/json', 'X-Olconet-Request': '1' };
   const login = await fetch(`${base}/api/auth/login`, { method: 'POST', headers,
-    body: JSON.stringify({ email: admin.email, password: 'Report-pages-password!' }) });
+    body: JSON.stringify({ email: admin.email, password: 'Report-pages-password!', turnstileToken: 'test-token' }) });
   assert.equal(login.status, 200);
   const cookie = login.headers.get('set-cookie')!.split(';')[0];
   const post = (path: string, body: object, auth = true, origin = headers.Origin) => fetch(`${base}${path}`, {

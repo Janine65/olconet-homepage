@@ -28,6 +28,7 @@ model AdminUser {
   updatedAt    DateTime       @updatedAt @db.Timestamptz(3)
   reports      TravelReport[]
   sessions     AdminSession[]
+  mfa          AdminMfa?
 }
 
 model AdminSession {
@@ -36,9 +37,24 @@ model AdminSession {
   user      AdminUser @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt DateTime  @db.Timestamptz(3)
   createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  authLevel String    @default("legacy")
 
   @@index([userId])
   @@index([expiresAt])
+}
+
+model AdminMfa {
+  userId           String    @id @db.Uuid
+  user             AdminUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+  secret           String?
+  backupHashes     String[]  @default([])
+  lastStep         Int?
+  challengeHash    String?   @unique @db.Char(64)
+  challengeExpires DateTime? @db.Timestamptz(3)
+  challengeContext String?   @db.Char(64)
+  challengeStage   String?
+  emailCodeHash    String?   @db.Char(64)
+  pendingSecret    String?
 }
 
 model LoginThrottle {

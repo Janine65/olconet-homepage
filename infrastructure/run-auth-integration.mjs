@@ -37,7 +37,10 @@ try {
     ADMIN_ORIGIN: 'http://localhost:18432', DOTENV_CONFIG_PATH: dotenv,
     SITE_URL: 'http://localhost:18431',
     UPLOAD_DIR: join(directory, 'uploads'),
-    NODE_ENV: 'test', OLCONET_ISOLATED_TEST: '1',
+    NODE_ENV: 'development', APP_ENV: 'test', OLCONET_ISOLATED_TEST: '1',
+    ADMIN_TURNSTILE_SITE_KEY: 'test-site-key',
+    ADMIN_TURNSTILE_SECRET_KEY: 'test-secret-key',
+    MFA_ENCRYPTION_KEY: randomBytes(32).toString('base64url'),
   };
   for (const command of ['db:deploy', 'test:integration']) {
     const result = spawnSync('pnpm', ['--filter', '@olconet/backend', command], { env, stdio: 'inherit' });

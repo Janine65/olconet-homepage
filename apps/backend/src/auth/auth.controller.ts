@@ -2,8 +2,9 @@ import { Body, Controller, Get, HttpCode, Inject, Post, Req, Res, UnauthorizedEx
 import type { Request, Response, CookieOptions } from 'express';
 import { AuthService, SESSION_COOKIE, SESSION_SECONDS, sessionToken } from './auth.service';
 import { AuthRequest } from './auth.guard';
-import { readAuthConfig } from './auth.config';
-import { loginInput, passwordChangeInput } from './auth.input';
+import { readAuthConfig, readLoginTurnstileConfig } from './auth.config';
+import { loginInput, mfaInput, passwordChangeInput } from './auth.input';
+import { verifyTurnstile } from '../contact.service';
 import { Public } from './public';
 
 @Controller('api/auth')
@@ -18,13 +19,33 @@ export class AuthController {
   constructor(@Inject(AuthService) private readonly auth: AuthService) {}
 
   @Public()
+  @Get('turnstile')
+  turnstile() {
+    return { siteKey: readLoginTurnstileConfig(process.env).siteKey };
+  }
+
+  @Public()
   @Post('login')
   @HttpCode(200)
   async login(@Body() body: unknown, @Req() request: Request, @Res({ passthrough: true }) response: Response) {
-    const { email, password } = loginInput(body);
+    const { email, password, turnstileToken } = loginInput(body);
+    const settings = readLoginTurnstileConfig(process.env);
+    await verifyTurnstile(turnstileToken, settings, fetch, { action: 'login', hostname: settings.hostname });
     const result = await this.auth.login(email, password, sessionToken(request.headers.cookie));
+    if (result.stage !== 'complete') return result;
     response.cookie(SESSION_COOKIE, result.token, { ...this.cookie, maxAge: SESSION_SECONDS * 1000 });
     return { user: result.user };
+  }
+
+  @Public()
+  @Post('verify')
+  @HttpCode(200)
+  async verify(@Body() body: unknown, @Req() request: Request, @Res({ passthrough: true }) response: Response) {
+    const { challenge, code } = mfaInput(body);
+    const result = await this.auth.verifyChallenge(challenge, code, sessionToken(request.headers.cookie));
+    if (result.stage !== 'complete') return result;
+    response.cookie(SESSION_COOKIE, result.token, { ...this.cookie, maxAge: SESSION_SECONDS * 1000 });
+    return { user: result.user, backupCodes: result.backupCodes };
   }
 
   @Get('me')

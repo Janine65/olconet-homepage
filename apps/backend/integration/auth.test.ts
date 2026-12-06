@@ -10,6 +10,9 @@ import { PrismaService } from '../src/prisma.service';
 import { hashPassword } from '../src/auth/password';
 import { tokenHash } from '../src/auth/auth.service';
 import { readFileSync } from 'node:fs';
+import { installTurnstileMock } from './turnstile-mock';
+
+installTurnstileMock();
 
 test('Verwaltungslogin mit echter isolierter PostgreSQL-Datenbank', async (t) => {
   const databaseUrl = process.env['TEST_DATABASE_URL'];
@@ -29,7 +32,7 @@ test('Verwaltungslogin mit echter isolierter PostgreSQL-Datenbank', async (t) =>
   const headers = { Origin: origin, 'Content-Type': 'application/json', 'X-Olconet-Request': '1' };
   const login = (email: string, pass = password, extra: Record<string, string> = {}) =>
     fetch(`${base}/api/auth/login`, {
-      method: 'POST', headers: { ...headers, ...extra }, body: JSON.stringify({ email, password: pass }),
+      method: 'POST', headers: { ...headers, ...extra }, body: JSON.stringify({ email, password: pass, turnstileToken: 'test-token' }),
     });
 
   await t.test('Konten werden per CLI normalisiert angelegt, Duplikate abgewiesen', () => {
@@ -201,7 +204,7 @@ test('Verwaltungslogin mit echter isolierter PostgreSQL-Datenbank', async (t) =>
     try {
       const response = await fetch(`${await secureApp.getUrl()}/api/auth/login`, {
         method: 'POST', headers: { ...headers, Origin: 'https://admin.example.com' },
-        body: JSON.stringify({ email: 'second@example.com', password }),
+        body: JSON.stringify({ email: 'second@example.com', password, turnstileToken: 'test-token' }),
       });
       assert.equal(response.status, 200);
       assert.match(response.headers.get('set-cookie')!, /; Secure/);
@@ -276,7 +279,7 @@ test('Verwaltungslogin mit echter isolierter PostgreSQL-Datenbank', async (t) =>
     await restarted.listen(0, '127.0.0.1');
     try {
       const blocked = await fetch(`${await restarted.getUrl()}/api/auth/login`, {
-        method: 'POST', headers, body: JSON.stringify({ email: 'limit@example.com', password: 'wrong' }),
+        method: 'POST', headers, body: JSON.stringify({ email: 'limit@example.com', password: 'wrong', turnstileToken: 'test-token' }),
       });
       assert.equal(blocked.status, 429);
     } finally { await restarted.close(); }

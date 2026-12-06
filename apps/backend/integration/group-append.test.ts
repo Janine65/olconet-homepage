@@ -9,6 +9,9 @@ import { AppModule } from '../src/app.module';
 import { configureHttp } from '../src/http';
 import { PrismaService } from '../src/prisma.service';
 import { hashPassword } from '../src/auth/password';
+import { installTurnstileMock } from './turnstile-mock';
+
+installTurnstileMock();
 
 test('Bestehende Fotogruppen sicher erweitern', async t => {
   assert.equal(process.env['OLCONET_ISOLATED_TEST'], '1');
@@ -25,7 +28,7 @@ test('Bestehende Fotogruppen sicher erweitern', async t => {
   const base = await app.getUrl();
   const headers = { Origin: 'http://localhost:18432', 'Content-Type': 'application/json', 'X-Olconet-Request': '1' };
   const login = await fetch(base + '/api/auth/login', { method: 'POST', headers,
-    body: JSON.stringify({ email: admin.email, password: 'Group-append-test-password!' }) });
+    body: JSON.stringify({ email: admin.email, password: 'Group-append-test-password!', turnstileToken: 'test-token' }) });
   assert.equal(login.status, 200);
   const cookie = login.headers.get('set-cookie')!.split(';')[0];
   const get = (path: string, auth = false) => fetch(base + path, { headers: auth ? { Cookie: cookie } : {} });

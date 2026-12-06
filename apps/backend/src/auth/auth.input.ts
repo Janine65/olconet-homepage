@@ -23,11 +23,23 @@ export function loginInput(value: unknown) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new BadRequestException('E-Mail-Adresse und Passwort sind erforderlich.');
   }
-  if (!('email' in value) || !('password' in value) ||
-    Object.keys(value).some((key) => !['email', 'password'].includes(key))) {
-    throw new BadRequestException('Nur E-Mail-Adresse und Passwort sind erlaubt.');
+  if (!('email' in value) || !('password' in value) || !('turnstileToken' in value) ||
+    Object.keys(value).some((key) => !['email', 'password', 'turnstileToken'].includes(key)) ||
+    typeof value.turnstileToken !== 'string' || !value.turnstileToken || value.turnstileToken.length > 2048) {
+    throw new BadRequestException('E-Mail-Adresse, Passwort und Sicherheitsprüfung sind erforderlich.');
   }
-  return { email: normalizeEmail(value.email), password: validatePassword(value.password) };
+  return { email: normalizeEmail(value.email), password: validatePassword(value.password), turnstileToken: value.turnstileToken };
+}
+
+export function mfaInput(value: unknown) {
+  if (!value || typeof value !== 'object' || Array.isArray(value) ||
+    !('challenge' in value) || !('code' in value) ||
+    Object.keys(value).some(key => !['challenge', 'code'].includes(key)) ||
+    typeof value.challenge !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(value.challenge) ||
+    typeof value.code !== 'string' || !value.code || value.code.length > 64) {
+    throw new BadRequestException('Ungültiger Bestätigungscode.');
+  }
+  return { challenge: value.challenge, code: value.code };
 }
 
 export function passwordChangeInput(value: unknown) {

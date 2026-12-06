@@ -2,6 +2,8 @@ import { Injectable, signal } from '@angular/core';
 
 export interface AdminUser { id: string; email: string; displayName: string; }
 export interface Overview { reports: number; drawings: number; sammyPhotos: number; }
+export interface LoginChallenge { stage: 'email' | 'setup' | 'totp'; challenge: string; secret?: string; uri?: string; }
+export interface LoginComplete { user: AdminUser; backupCodes?: string[] | null; }
 
 export class ApiError extends Error {
   constructor(readonly status: number, message: string) { super(message); }
@@ -100,10 +102,17 @@ export class AuthService {
     }
   }
 
-  async login(email: string, password: string) {
-    const result = await this.request<{ user: AdminUser }>('/api/auth/login', { email, password });
+  async login(email: string, password: string, turnstileToken: string) {
+    return this.request<LoginChallenge | LoginComplete>('/api/auth/login', { email, password, turnstileToken });
+  }
+
+  async verifyLogin(challenge: string, code: string) {
+    return this.request<LoginChallenge | LoginComplete>('/api/auth/verify', { challenge, code });
+  }
+
+  activate(user: AdminUser) {
     this.passwordChanged.set(false);
-    this.user.set(result.user);
+    this.user.set(user);
   }
 
   async changePassword(currentPassword: string, newPassword: string) {
