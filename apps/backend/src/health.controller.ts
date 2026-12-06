@@ -1,6 +1,6 @@
 import { Controller, Get, Inject, Logger, ServiceUnavailableException } from '@nestjs/common';
-import { PrismaService } from './prisma.service';
-import { Public } from './auth/public';
+import { PrismaService } from './prisma.service.js';
+import { Public } from './auth/public.js';
 
 @Public()
 @Controller('health')

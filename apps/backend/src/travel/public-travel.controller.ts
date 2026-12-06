@@ -1,11 +1,11 @@
 import { BadRequestException, Controller, Get, Inject, Param, Query, Res, StreamableFile } from '@nestjs/common';
 import type { Response } from 'express';
-import { Public } from '../auth/public';
-import { TravelService } from './travel.service';
-import { pageNumber, reportId } from './travel.input';
-import { MediaService } from '../media/media.service';
-import { readSiteUrl, rss } from './rss';
-import { language } from '../language';
+import { Public } from '../auth/public.js';
+import { TravelService } from './travel.service.js';
+import { pageNumber, reportId } from './travel.input.js';
+import { MediaService } from '../media/media.service.js';
+import { readSiteUrl, rss } from './rss.js';
+import { language } from '../language.js';
 
 @Public()
 @Controller('api/public/reports')

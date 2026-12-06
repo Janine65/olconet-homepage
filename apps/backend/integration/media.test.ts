@@ -5,14 +5,14 @@ import { test } from 'node:test';
 import sharp from 'sharp';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { AppModule } from '../src/app.module';
-import { configureHttp } from '../src/http';
-import { PrismaService } from '../src/prisma.service';
-import { hashPassword } from '../src/auth/password';
-import { installTurnstileMock } from './turnstile-mock';
+import { AppModule } from '../src/app.module.js';
+import { configureHttp } from '../src/http.js';
+import { PrismaService } from '../src/prisma.service.js';
+import { hashPassword } from '../src/auth/password.js';
+import { installTurnstileMock } from './turnstile-mock.js';
 
 installTurnstileMock();
-import { MAX_UPLOAD_BYTES } from '../src/media/image';
+import { MAX_UPLOAD_BYTES } from '../src/media/image.js';
 
 test('Bildverwaltung mit isolierter Datenbank und Upload-Speicher', async (t) => {
   assert.equal(process.env['OLCONET_ISOLATED_TEST'], '1');

@@ -1,10 +1,10 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
-import { AuthService, AuthUser, sessionToken } from './auth.service';
-import { readAuthConfig } from './auth.config';
-import { PUBLIC_ROUTE } from './public';
-import { MULTIPART_ROUTE } from '../media/multipart';
+import { AuthService, AuthUser, sessionToken } from './auth.service.js';
+import { readAuthConfig } from './auth.config.js';
+import { PUBLIC_ROUTE } from './public.js';
+import { MULTIPART_ROUTE } from '../media/multipart.js';
 
 export type AuthRequest = Request & { authUser?: AuthUser };
 

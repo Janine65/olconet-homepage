@@ -1,5 +1,5 @@
-import { ConfigurationError } from '../config';
-import { Language } from '../language';
+import { ConfigurationError } from '../config.js';
+import { Language } from '../language.js';
 
 export function readSiteUrl(env: NodeJS.ProcessEnv) {
   const value = env['SITE_URL'] ?? (env['NODE_ENV'] === 'production' ? '' : 'http://localhost:18441');

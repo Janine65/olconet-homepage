@@ -1,13 +1,13 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { BadRequestException, HttpException, HttpStatus, Inject, Injectable, Logger, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
-import { PrismaService } from '../prisma.service';
-import { hashPassword, verifyPassword } from './password';
-import { Prisma } from '../generated/prisma/client';
-import { createSmtpTransport, readContactSettings } from '../contact.service';
+import { PrismaService } from '../prisma.service.js';
+import { hashPassword, verifyPassword } from './password.js';
+import { Prisma } from '../generated/prisma/client.js';
+import { createSmtpTransport, readContactSettings } from '../contact.service.js';
 import {
   authenticatorUri, consumeBackupCode, createBackupCodes, decryptSecret, digest, encryptSecret, equalHash,
   isDevelopment, newChallenge, newEmailCode, newSecret, validateMfaConfiguration, verifyTotp,
-} from './mfa';
+} from './mfa.js';
 
 export const SESSION_SECONDS = 8 * 60 * 60;
 export const SESSION_COOKIE = 'olconet_session';

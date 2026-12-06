@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { validatePassword } from '../auth/auth.input';
+import { validatePassword } from '../auth/auth.input.js';
 
 export async function readPassword(fromStdin: boolean) {
   let password: string;

@@ -1,12 +1,12 @@
 import { BadRequestException, Body, Controller, Get, Inject, Param, Post, Query, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { Public } from '../auth/public';
-import { pageNumber, record, reportVersion } from '../travel/travel.input';
-import { MAX_UPLOAD_BYTES } from './image';
-import { Multipart } from './multipart';
-import { MediaService } from './media.service';
-import { language } from '../language';
-import { mediaId } from './media.input';
+import { Public } from '../auth/public.js';
+import { pageNumber, record, reportVersion } from '../travel/travel.input.js';
+import { MAX_UPLOAD_BYTES } from './image.js';
+import { Multipart } from './multipart.js';
+import { MediaService } from './media.service.js';
+import { language } from '../language.js';
+import { mediaId } from './media.input.js';
 
 const revision = (body: unknown) => reportVersion(record(body, ['revision'])['revision']);
 const imageResponse = (buffer: Buffer) => new StreamableFile(buffer, { type: 'image/webp', length: buffer.length });

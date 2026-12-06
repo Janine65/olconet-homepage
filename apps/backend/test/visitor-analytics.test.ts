@@ -3,9 +3,9 @@ import { createHmac } from 'node:crypto';
 import { test } from 'node:test';
 import {
   classifyReferrer, validateDuration, validatePagePath, visitorProfile, visitorProof,
-} from '../src/visitors.controller';
-import { visitorDateRange } from '../src/visitor-analytics.service';
-import { visitorTrackingEnabled } from '../src/visitor-config';
+} from '../src/visitors.controller.js';
+import { visitorDateRange } from '../src/visitor-analytics.service.js';
+import { visitorTrackingEnabled } from '../src/visitor-config.js';
 
 test('Besuchsquellen werden als direkt, Suche oder Verweis eingeordnet', () => {
   assert.equal(classifyReferrer('', 'https://www.olconet.com'), 'direct');

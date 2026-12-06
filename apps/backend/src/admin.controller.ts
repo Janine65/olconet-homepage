@@ -1,8 +1,8 @@
 import { Controller, Get, Inject, Query } from '@nestjs/common';
-import { PrismaService } from './prisma.service';
+import { PrismaService } from './prisma.service.js';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { VisitorAnalyticsService } from './visitor-analytics.service';
+import { VisitorAnalyticsService } from './visitor-analytics.service.js';
 
 function packageVersion(path: string) {
   const data: unknown = JSON.parse(readFileSync(path, 'utf8'));
@@ -23,10 +23,10 @@ export class AdminController {
   async system() {
     return {
       versions: {
-        release: packageVersion(resolve(__dirname, '../../../package.json')),
-        homepage: packageVersion(resolve(__dirname, '../../homepage/package.json')),
-        admin: packageVersion(resolve(__dirname, '../../admin/package.json')),
-        backend: packageVersion(resolve(__dirname, '../package.json')),
+        release: packageVersion(resolve(import.meta.dirname, '../../../package.json')),
+        homepage: packageVersion(resolve(import.meta.dirname, '../../homepage/package.json')),
+        admin: packageVersion(resolve(import.meta.dirname, '../../admin/package.json')),
+        backend: packageVersion(resolve(import.meta.dirname, '../package.json')),
       },
     };
   }

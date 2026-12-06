@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { record, reportVersion, uuidId } from '../travel/travel.input';
+import { record, reportVersion, uuidId } from '../travel/travel.input.js';
 
 export function galleryCategory(value: unknown): 'DRAWING' | 'SAMMY' {
   if (value !== 'DRAWING' && value !== 'SAMMY') {

@@ -4,11 +4,11 @@ import { createHmac } from 'node:crypto';
 import { test } from 'node:test';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { AppModule } from '../src/app.module';
-import { configureHttp } from '../src/http';
-import { PrismaService } from '../src/prisma.service';
-import { visitorProof } from '../src/visitors.controller';
-import { VisitorAnalyticsService } from '../src/visitor-analytics.service';
+import { AppModule } from '../src/app.module.js';
+import { configureHttp } from '../src/http.js';
+import { PrismaService } from '../src/prisma.service.js';
+import { visitorProof } from '../src/visitors.controller.js';
+import { VisitorAnalyticsService } from '../src/visitor-analytics.service.js';
 
 test('Persistente Besuche pro Browser-Sitzung und lokaler Testmodus', async t => {
   assert.equal(process.env['OLCONET_ISOLATED_TEST'], '1');

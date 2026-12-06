@@ -1,9 +1,9 @@
-FROM node:24-trixie-slim AS build
+FROM node:26.14.0-trixie-slim AS build
 RUN apt-get update \
     && apt-get install -y --no-install-recommends openssl ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-RUN corepack enable && corepack prepare pnpm@12.21.0 --activate
+RUN npm install --global pnpm@12.26.0
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
 COPY apps/homepage/package.json apps/homepage/package.json
 COPY apps/admin/package.json apps/admin/package.json
@@ -12,7 +12,7 @@ RUN pnpm install --frozen-lockfile --filter @olconet/backend...
 COPY apps/backend/ apps/backend/
 RUN pnpm --filter @olconet/backend db:generate && pnpm --filter @olconet/backend build
 
-FROM node:24-trixie-slim AS runtime
+FROM node:26.14.0-trixie-slim AS runtime
 RUN apt-get update \
     && apt-get install -y --no-install-recommends openssl ca-certificates \
     && rm -rf /var/lib/apt/lists/*

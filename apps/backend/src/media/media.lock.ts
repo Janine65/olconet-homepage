@@ -1,4 +1,4 @@
-import { Prisma } from '../generated/prisma/client';
+import { Prisma } from '../generated/prisma/client.js';
 
 export async function lockMedia(db: Prisma.TransactionClient, schema: string, ids: string[]) {
   if (!ids.length) return;

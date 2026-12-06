@@ -1,11 +1,11 @@
 import { Body, Controller, Get, HttpCode, Inject, Post, Req, Res, UnauthorizedException } from '@nestjs/common';
 import type { Request, Response, CookieOptions } from 'express';
-import { AuthService, SESSION_COOKIE, SESSION_SECONDS, sessionToken } from './auth.service';
-import { AuthRequest } from './auth.guard';
-import { readAuthConfig, readLoginTurnstileConfig } from './auth.config';
-import { loginInput, mfaInput, passwordChangeInput } from './auth.input';
-import { verifyTurnstile } from '../contact.service';
-import { Public } from './public';
+import { AuthService, SESSION_COOKIE, SESSION_SECONDS, sessionToken } from './auth.service.js';
+import { AuthRequest } from './auth.guard.js';
+import { readAuthConfig, readLoginTurnstileConfig } from './auth.config.js';
+import { loginInput, mfaInput, passwordChangeInput } from './auth.input.js';
+import { verifyTurnstile } from '../contact.service.js';
+import { Public } from './public.js';
 
 @Controller('api/auth')
 export class AuthController {

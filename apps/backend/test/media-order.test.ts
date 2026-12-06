@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { moveInput, orderToken } from '../src/media/media.order';
+import { moveInput, orderToken } from '../src/media/media.order.js';
 
 test('Kategorie-Sortierung verlangt gültige ID, Position und aktuellen Token', () => {
   const id = '11111111-1111-4111-8111-111111111111';

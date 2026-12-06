@@ -1,6 +1,6 @@
-FROM node:24-trixie-slim AS build
+FROM node:26.14.0-trixie-slim AS build
 WORKDIR /app
-RUN corepack enable && corepack prepare pnpm@12.21.0 --activate
+RUN npm install --global pnpm@12.26.0
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
 COPY apps/homepage/package.json apps/homepage/package.json
 COPY apps/admin/package.json apps/admin/package.json
@@ -14,7 +14,7 @@ RUN if [ "$APP" = "homepage" ]; then cp -r apps/homepage/dist /site; \
     elif [ "$APP" = "admin" ]; then cp -r apps/admin/dist/admin/browser /site; \
     else echo "APP must be homepage or admin" >&2; exit 1; fi
 
-FROM node:24-trixie-slim AS runtime
+FROM node:26.14.0-trixie-slim AS runtime
 WORKDIR /app
 ENV NODE_ENV=production PORT=8080
 COPY --from=build /site ./public

@@ -2,10 +2,10 @@ import { BadRequestException, Body, Controller, Inject, Logger, Post, Req, Res, 
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { isIP } from 'node:net';
 import type { Request, Response } from 'express';
-import { Public } from './auth/public';
-import { PrismaService } from './prisma.service';
-import { GeoIpService } from './visitor-analytics.service';
-import { visitorTrackingEnabled, visitorTrackingTestMode } from './visitor-config';
+import { Public } from './auth/public.js';
+import { PrismaService } from './prisma.service.js';
+import { GeoIpService } from './visitor-analytics.service.js';
+import { visitorTrackingEnabled, visitorTrackingTestMode } from './visitor-config.js';
 
 const SESSION_COOKIE = 'olconet_analytics';
 const OPT_OUT_COOKIE = 'olconet_analytics_disabled=1';

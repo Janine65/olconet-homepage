@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cleanContent, inlineImageIds, publicContent, pageNumber, reportInput, reportVersion, requirePublishable } from '../src/travel/travel.input';
-import { readSiteUrl, rss } from '../src/travel/rss';
+import { cleanContent, inlineImageIds, publicContent, pageNumber, reportInput, reportVersion, requirePublishable } from '../src/travel/travel.input.js';
+import { readSiteUrl, rss } from '../src/travel/rss.js';
 
 const input = {
   title: 'Meine Reise', slug: 'meine-reise', excerpt: '', contentHtml: '<p></p>',

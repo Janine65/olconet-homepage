@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import sharp from 'sharp';
-import { normalizeImage, MAX_UPLOAD_BYTES } from '../src/media/image';
-import { appendGroupInput, mediaCategory, mediaId, mediaInput, galleryCategory, photoGroupInput } from '../src/media/media.input';
+import { normalizeImage, MAX_UPLOAD_BYTES } from '../src/media/image.js';
+import { appendGroupInput, mediaCategory, mediaId, mediaInput, galleryCategory, photoGroupInput } from '../src/media/media.input.js';
 
 test('Fotogruppen verlangen 2 bis 100 eindeutige Bild-IDs und keine fremden Felder', () => {
   const ids = Array.from({ length: 101 }, (_, i) => `11111111-1111-4111-8111-${String(i).padStart(12, '0')}`);

@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, Inject, Logger, OnModuleInit } from '@nestjs/common';
 import maxmind from 'maxmind';
-import { PrismaService } from './prisma.service';
-import { visitorTrackingEnabled } from './visitor-config';
+import { PrismaService } from './prisma.service.js';
+import { visitorTrackingEnabled } from './visitor-config.js';
 
 @Injectable()
 export class GeoIpService implements OnModuleInit {

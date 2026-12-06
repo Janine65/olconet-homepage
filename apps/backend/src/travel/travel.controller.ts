@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Inject, Param, Post, Query, Req } from '@nestjs/common';
-import { AuthRequest } from '../auth/auth.guard';
-import { TravelService } from './travel.service';
-import { pageNumber, record, reportId, reportVersion } from './travel.input';
+import { AuthRequest } from '../auth/auth.guard.js';
+import { TravelService } from './travel.service.js';
+import { pageNumber, record, reportId, reportVersion } from './travel.input.js';
 
 @Controller('api/admin/reports')
 export class TravelController {

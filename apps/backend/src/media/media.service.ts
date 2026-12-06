@@ -4,13 +4,13 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import sharp from 'sharp';
-import { PrismaService } from '../prisma.service';
-import { appendGroupInput, galleryCategory, mediaCategory, mediaInput, photoGroupInput } from './media.input';
-import { Prisma } from '../generated/prisma/client';
-import { lockMedia } from './media.lock';
-import { normalizeImage } from './image';
-import { mediaOrderBy, moveInput, orderToken } from './media.order';
-import { Language, translated, translatedMedia } from '../language';
+import { PrismaService } from '../prisma.service.js';
+import { appendGroupInput, galleryCategory, mediaCategory, mediaInput, photoGroupInput } from './media.input.js';
+import { Prisma } from '../generated/prisma/client.js';
+import { lockMedia } from './media.lock.js';
+import { normalizeImage } from './image.js';
+import { mediaOrderBy, moveInput, orderToken } from './media.order.js';
+import { Language, translated, translatedMedia } from '../language.js';
 
 const gallerySelect = {
   id: true, title: true, altText: true, description: true, category: true, sortOrder: true,

@@ -1,12 +1,12 @@
 import 'dotenv/config';
 import { BadRequestException } from '@nestjs/common';
 import { parseArgs } from 'node:util';
-import { normalizeEmail } from '../auth/auth.input';
-import { hashPassword } from '../auth/password';
-import { ConfigurationError } from '../config';
-import { Prisma } from '../generated/prisma/client';
-import { PrismaService } from '../prisma.service';
-import { readPassword } from './read-password';
+import { normalizeEmail } from '../auth/auth.input.js';
+import { hashPassword } from '../auth/password.js';
+import { ConfigurationError } from '../config.js';
+import { Prisma } from '../generated/prisma/client.js';
+import { PrismaService } from '../prisma.service.js';
+import { readPassword } from './read-password.js';
 
 async function main() {
   const { values } = parseArgs({

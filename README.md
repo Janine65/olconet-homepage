@@ -26,8 +26,22 @@ werden nicht in der Datenbank gespeichert.
 
 ## Voraussetzungen und Start
 
-Node.js 24 (mindestens 24.15) und pnpm 10.16.0. Eine lokale PostgreSQL-Instanz
+Node.js 26.14.0 LTS und pnpm 12.26.0. Eine lokale PostgreSQL-Instanz
 ist bereits vorhanden; dieses Projekt startet keinen weiteren Datenbankserver.
+
+Angular 22.3.2 (CLI/build 22.3.0), NestJS 12.6.3 und Astro 7.4.14 sind
+auf stabile produktionsgeeignete Versionen angeglichen. TypeScript bleibt
+wegen der Angular-Kompatibilität bei 6.0.3 statt 7.
+Node 26 enthält kein Corepack; pnpm mit `npm install --global pnpm@12.26.0` installieren.
+
+Das Backend und der generierte Prisma-Client verwenden durchgängig ESM.
+Relative TypeScript-Imports tragen `.js`, damit sowohl tsx in Entwicklung und Tests
+als auch die kompilierten Produktionsdateien dieselben NestJS-Klassen laden.
+Dies erhält die Erkennung von HTTP-Fehlern und binären Bildantworten unter NestJS 12.
+Prisma bleibt bei der neuesten stabilen Version 7.10.1; Release Candidates werden nicht eingesetzt.
+
+Der Sicherheits-Override in [pnpm-workspace.yaml](./pnpm-workspace.yaml)
+hebt aeltere `cross-spawn`-7.x-Versionen auf 7.1.2 an (CVE-2026-137197).
 
 ```sh
 pnpm install
@@ -982,7 +996,7 @@ Datenbank und Upload-Mounts bleiben unveraendert.
 Die drei App-Container laufen als Nicht-Root mit schreibgeschuetztem
 Dateisystem und temporaerem `/tmp`. Intern verwenden sie Port 8080; auf dem
 Host sind nur 127.0.0.1:18431–18433 gebunden. Keine `.env` gelangt ins Image.
-Homepage und Verwaltung verwenden Node.js 24 auf Debian Trixie Slim mit
+Alle drei Apps verwenden Node.js 26.14.0 LTS auf Debian Trixie Slim mit
 neuerer zlib-Version, damit CVE-2023-45853 im Trivy-Scan nicht mehr gemeldet wird.
 Das Backend-Image enthaelt Prisma CLI fuer den separat gestarteten
 Migrationscontainer und die Kontoeinrichtungs-CLI. Die Dateien `apps/backend/.env` (pnpm) und

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { language, translated, translatedMedia } from '../src/language';
-import { hasContent, reportInput } from '../src/travel/travel.input';
-import { mediaInput } from '../src/media/media.input';
-import { rss } from '../src/travel/rss';
+import { language, translated, translatedMedia } from '../src/language.js';
+import { hasContent, reportInput } from '../src/travel/travel.input.js';
+import { mediaInput } from '../src/media/media.input.js';
+import { rss } from '../src/travel/rss.js';
 
 test('Sprachen werden explizit validiert, leere Übersetzungen fallen feldweise auf Deutsch zurück', () => {
   assert.equal(language(undefined), 'de');

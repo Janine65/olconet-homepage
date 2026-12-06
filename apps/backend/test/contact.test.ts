@@ -5,7 +5,7 @@ import { createInterface } from 'node:readline';
 import { test } from 'node:test';
 import {
   ContactService, consumeContactRateLimit, readContactSettings, validateContactMessage, verifyTurnstile,
-} from '../src/contact.service';
+} from '../src/contact.service.js';
 
 test('Kontaktanfragen werden serverseitig validiert und begrenzt', () => {
   assert.deepEqual(validateContactMessage({

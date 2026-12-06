@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { NestFactory } from '@nestjs/core';
-import { AppModule } from '../src/app.module';
+import { AppModule } from '../src/app.module.js';
 
 test('liveness bleibt verfügbar, readiness meldet fehlende Datenbank mit HTTP 503', async (t) => {
   const previous = process.env['DATABASE_URL'];

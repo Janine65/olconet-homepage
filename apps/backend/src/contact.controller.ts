@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Inject, Post } from '@nestjs/common';
-import { Public } from './auth/public';
-import { ContactService } from './contact.service';
+import { Public } from './auth/public.js';
+import { ContactService } from './contact.service.js';
 
 @Public()
 @Controller('api/public/contact')

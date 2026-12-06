@@ -1,4 +1,4 @@
-import { ConfigurationError } from '../config';
+import { ConfigurationError } from '../config.js';
 import { ServiceUnavailableException } from '@nestjs/common';
 
 export function readAuthConfig(env: NodeJS.ProcessEnv) {

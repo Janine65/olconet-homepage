@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readAuthConfig } from '../src/auth/auth.config';
-import { loginInput, normalizeEmail, validatePassword } from '../src/auth/auth.input';
-import { hashPassword, verifyPassword } from '../src/auth/password';
-import { sessionToken, tokenHash } from '../src/auth/auth.service';
+import { readAuthConfig } from '../src/auth/auth.config.js';
+import { loginInput, normalizeEmail, validatePassword } from '../src/auth/auth.input.js';
+import { hashPassword, verifyPassword } from '../src/auth/password.js';
+import { sessionToken, tokenHash } from '../src/auth/auth.service.js';
 import { generate } from 'otplib';
 import {
   consumeBackupCode, createBackupCodes, decryptSecret, encryptSecret, isDevelopment, newSecret, verifyTotp,
-} from '../src/auth/mfa';
+} from '../src/auth/mfa.js';
 
 test('Origin-Konfiguration erlaubt lokales HTTP und aktiviert Secure nur bei HTTPS', () => {
   assert.deepEqual(readAuthConfig({}), { origin: 'http://localhost:18442', secure: false });

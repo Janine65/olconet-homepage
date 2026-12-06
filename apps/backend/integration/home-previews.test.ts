@@ -4,10 +4,10 @@ import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { AppModule } from '../src/app.module';
-import type { Prisma } from '../src/generated/prisma/client';
-import { configureHttp } from '../src/http';
-import { PrismaService } from '../src/prisma.service';
+import { AppModule } from '../src/app.module.js';
+import type { Prisma } from '../src/generated/prisma/client.js';
+import { configureHttp } from '../src/http.js';
+import { PrismaService } from '../src/prisma.service.js';
 
 test('Startseitenbilder folgen dem Upload-Datum statt der Galerie- oder Berichtsreihenfolge', async t => {
   assert.equal(process.env['OLCONET_ISOLATED_TEST'], '1');

@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { createHash } from 'node:crypto';
-import { record } from '../travel/travel.input';
-import { galleryCategory, mediaId } from './media.input';
+import { record } from '../travel/travel.input.js';
+import { galleryCategory, mediaId } from './media.input.js';
 
 export const mediaOrderBy = [{ sortOrder: 'asc' }, { createdAt: 'desc' }, { id: 'asc' }] as const;
 

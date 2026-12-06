@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readConfig } from '../src/config';
+import { readConfig } from '../src/config.js';
 
 const databaseUrl = 'postgresql://localhost:5432/olconet';
 

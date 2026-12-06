@@ -1,9 +1,9 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { PrismaService } from '../prisma.service';
-import { Prisma } from '../generated/prisma/client';
-import { hasContent, inlineImageIds, publicContent, reportInput, requirePublishable } from './travel.input';
-import { lockMedia } from '../media/media.lock';
-import { Language, translated, translatedMedia } from '../language';
+import { PrismaService } from '../prisma.service.js';
+import { Prisma } from '../generated/prisma/client.js';
+import { hasContent, inlineImageIds, publicContent, reportInput, requirePublishable } from './travel.input.js';
+import { lockMedia } from '../media/media.lock.js';
+import { Language, translated, translatedMedia } from '../language.js';
 
 export const PAGE_SIZE = 20;
 const summarySelect = {

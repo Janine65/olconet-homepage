@@ -2,12 +2,12 @@ import 'reflect-metadata';
 import 'dotenv/config';
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import { AppModule } from './app.module';
-import { ConfigurationError, readConfig } from './config';
-import { readAuthConfig } from './auth/auth.config';
-import { configureHttp } from './http';
+import { AppModule } from './app.module.js';
+import { ConfigurationError, readConfig } from './config.js';
+import { readAuthConfig } from './auth/auth.config.js';
+import { configureHttp } from './http.js';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { readSiteUrl } from './travel/rss';
+import { readSiteUrl } from './travel/rss.js';
 
 async function bootstrap() {
   const { port } = readConfig(process.env);

@@ -7,11 +7,11 @@ import { test } from 'node:test';
 import sharp from 'sharp';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { AppModule } from '../src/app.module';
-import { configureHttp } from '../src/http';
-import { PrismaService } from '../src/prisma.service';
-import { hashPassword } from '../src/auth/password';
-import { installTurnstileMock } from './turnstile-mock';
+import { AppModule } from '../src/app.module.js';
+import { configureHttp } from '../src/http.js';
+import { PrismaService } from '../src/prisma.service.js';
+import { hashPassword } from '../src/auth/password.js';
+import { installTurnstileMock } from './turnstile-mock.js';
 
 installTurnstileMock();
 
