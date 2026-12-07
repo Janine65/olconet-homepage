@@ -26,30 +26,45 @@ const reportInclude = {
 export class TravelService {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
-  private async fillEnglish(input: ReturnType<typeof reportInput>) {
+  private async fillEnglish(input: ReturnType<typeof reportInput>, retranslate = false) {
+    if (retranslate && !englishTranslationConfigured()) {
+      throw new BadRequestException('Automatische Übersetzung ist nicht konfiguriert. Bitte DEEPL_API_KEY setzen.');
+    }
     if (!englishTranslationConfigured()) return input;
-    if (input.data.titleEn !== undefined && input.data.titleEn.trim()) {
+    if (retranslate) {
+      input.data.titleEn = input.data.title.trim() ? await translateToEnglish(input.data.title) : '';
+    } else if (input.data.titleEn !== undefined && input.data.titleEn.trim()) {
       // Keep an explicitly maintained English translation.
     } else if (input.data.title.trim()) input.data.titleEn = await translateToEnglish(input.data.title);
     if ((input.data.titleEn?.length ?? 0) > 200) throw new BadRequestException('Der englische Titel darf maximal 200 Zeichen lang sein.');
-    if (!input.data.excerptEn?.trim() && input.data.excerpt.trim()) {
+    if (retranslate) {
+      input.data.excerptEn = input.data.excerpt.trim() ? await translateToEnglish(input.data.excerpt) : '';
+    } else if (!input.data.excerptEn?.trim() && input.data.excerpt.trim()) {
       input.data.excerptEn = await translateToEnglish(input.data.excerpt);
     }
     if ((input.data.excerptEn?.length ?? 0) > 1000) throw new BadRequestException('Die englische Kurzbeschreibung darf maximal 1000 Zeichen lang sein.');
-    if (!input.data.destinationEn?.trim() && input.data.destination) {
+    if (retranslate) {
+      input.data.destinationEn = input.data.destination ? await translateToEnglish(input.data.destination) : '';
+    } else if (!input.data.destinationEn?.trim() && input.data.destination) {
       input.data.destinationEn = await translateToEnglish(input.data.destination);
     }
     if ((input.data.destinationEn?.length ?? 0) > 200) throw new BadRequestException('Das englische Reiseziel darf maximal 200 Zeichen lang sein.');
     for (const page of input.pages) {
-      if (!page.titleEn?.trim() && page.title.trim()) page.titleEn = await translateToEnglish(page.title);
+      if (retranslate) {
+        page.titleEn = page.title.trim() ? await translateToEnglish(page.title) : '';
+      } else if (!page.titleEn?.trim() && page.title.trim()) page.titleEn = await translateToEnglish(page.title);
       if ((page.titleEn?.length ?? 0) > 200) throw new BadRequestException('Der englische Seitentitel darf maximal 200 Zeichen lang sein.');
-      if (!page.contentHtmlEn?.trim() && page.contentHtml.trim()) {
+      if (retranslate) {
+        page.contentHtmlEn = page.contentHtml.trim() ? cleanContent(await translateToEnglish(page.contentHtml, true)) : '';
+      } else if (!page.contentHtmlEn?.trim() && page.contentHtml.trim()) {
         page.contentHtmlEn = cleanContent(await translateToEnglish(page.contentHtml, true));
       }
       page.contentHtmlEn = cleanContent(page.contentHtmlEn ?? '');
       page.contentBytesEn = Buffer.byteLength(page.contentHtmlEn);
       for (const image of page.galleryImages) {
-        if (!image.captionEn?.trim() && image.caption.trim()) {
+        if (retranslate) {
+          image.captionEn = image.caption.trim() ? await translateToEnglish(image.caption) : '';
+        } else if (!image.captionEn?.trim() && image.caption.trim()) {
           image.captionEn = await translateToEnglish(image.caption);
         }
         if ((image.captionEn?.length ?? 0) > 500) throw new BadRequestException('Die englische Bildunterschrift darf maximal 500 Zeichen lang sein.');
@@ -120,7 +135,8 @@ export class TravelService {
   }
 
   async save(id: string, body: unknown) {
-    const input = await this.fillEnglish(reportInput(body, true));
+    const parsed = reportInput(body, true);
+    const input = await this.fillEnglish(parsed, parsed.retranslateEnglish);
     const { data, version } = input;
     try {
       return await this.prisma.$transaction(async (db) => {

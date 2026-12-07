@@ -32,6 +32,10 @@ test('Berichtsdaten sind begrenzt und echte Kalenderdaten sowie Reihenfolge werd
     { travelStart: '2026-02-02', travelEnd: '2026-02-01' }, { authorId: 'spoof' },
   ]) assert.throws(() => reportInput({ ...input, ...patch }));
   assert.equal(reportInput({ ...input, travelStart: '2024-02-29', version: 1 }, true).version, 1);
+  assert.equal(reportInput({ ...input, version: 1, retranslateEnglish: true }, true).retranslateEnglish, true);
+  assert.equal(reportInput({ ...input, version: 1, retranslateEnglish: false }, true).retranslateEnglish, false);
+  assert.throws(() => reportInput({ ...input, version: 1, retranslateEnglish: 'yes' }, true));
+  assert.throws(() => reportInput({ ...input, retranslateEnglish: true }));
   assert.throws(() => reportInput(input, true));
   for (const version of [null, -1, 1.5, '1']) assert.throws(() => reportVersion(version));
   assert.equal(pageNumber(undefined), 1);

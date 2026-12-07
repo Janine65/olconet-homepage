@@ -132,6 +132,7 @@
       <div class="actions">
         <button type="submit" [disabled]="busy() || reportForm.invalid || !!queue?.running()">Speichern</button>
         @if (current(); as report) {
+          <button type="button" class="secondary" [disabled]="busy() || reportForm.invalid || !!queue?.running()" (click)="retranslateEnglish()">Englische Texte neu übersetzen</button>
           @if (currentPage(); as savedPage) {
             <button type="button" [disabled]="busy() || dirty() || !!queue?.running()" (click)="changePageStatus(savedPage.status !== 'PUBLISHED')">
               {{ savedPage.status === 'PUBLISHED' ? 'Seite zurücknehmen' : 'Seite veröffentlichen' }}

@@ -157,19 +157,26 @@ export class ReportsComponent implements OnInit {
     void this.router.navigateByUrl('/reiseberichte');
   }
 
-  async save() {
+  async save(retranslateEnglish = false) {
     if (this.busy() || this.queue?.running()) return;
     const current = this.current();
+    if (retranslateEnglish && !current) return;
     this.busy.set(true);
     this.error.set('');
     this.message.set('');
     try {
       const report = await this.auth.request<Report>(
         current ? `/api/admin/reports/${current.id}/save` : '/api/admin/reports',
-        { ...this.form, ...(current ? { version: current.version } : {}) },
+        { ...this.form, ...(current ? { version: current.version } : {}),
+          ...(retranslateEnglish ? { retranslateEnglish: true } : {}) },
       );
       this.accept(report);
-      this.message.set(report.status === 'PUBLISHED' ? 'Gespeichert. Die Änderungen sind jetzt öffentlich.' : 'Entwurf gespeichert.');
+      if (retranslateEnglish) {
+        this.message.set(report.status === 'PUBLISHED'
+          ? 'Übersetzungen neu erstellt und öffentlich gespeichert.' : 'Übersetzungen neu erstellt und im Entwurf gespeichert.');
+      } else {
+        this.message.set(report.status === 'PUBLISHED' ? 'Gespeichert. Die Änderungen sind jetzt öffentlich.' : 'Entwurf gespeichert.');
+      }
       this.changed.emit();
     } catch (error) { this.showError(error); }
     finally { this.busy.set(false); }
@@ -177,6 +184,12 @@ export class ReportsComponent implements OnInit {
     if (!current && saved && !this.queue?.pending()) {
       await this.router.navigate(['/reiseberichte', saved.id], { replaceUrl: true, state: { saved: true, pageId: this.activePage.id } });
     }
+  }
+
+  async retranslateEnglish() {
+    if (!this.current() || this.busy() || this.queue?.running()) return;
+    if (!window.confirm('Alle englischen Übersetzungen werden anhand der deutschen Texte neu erstellt und überschrieben. Änderungen werden gespeichert. Fortfahren?')) return;
+    await this.save(true);
   }
 
   async changeStatus(publish: boolean) {

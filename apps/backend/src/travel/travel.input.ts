@@ -124,7 +124,10 @@ function pageInput(body: unknown) {
 export function reportInput(body: unknown, updating = false) {
   const input = record(body, ['title', 'slug', 'excerpt', 'contentHtml', 'destination', 'travelStart', 'travelEnd',
     'galleryImages', 'pages', 'titleEn', 'excerptEn', 'destinationEn',
-    ...(updating ? ['version'] : [])]);
+    ...(updating ? ['version', 'retranslateEnglish'] : [])]);
+  if (updating && input['retranslateEnglish'] !== undefined && typeof input['retranslateEnglish'] !== 'boolean') {
+    throw new BadRequestException('Die Kennzeichnung zum Neuübersetzen muss boolesch sein.');
+  }
   const title = text(input['title'], 'Titel', 200);
   const slug = text(input['slug'], 'URL-Kürzel', 120);
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
@@ -164,6 +167,7 @@ export function reportInput(body: unknown, updating = false) {
       ...(input['destinationEn'] !== undefined ? { destinationEn: text(input['destinationEn'], 'Reiseziel Englisch', 200, false) } : {}),
     },
     pages, legacy, galleryImages: pages[0]!.galleryImages, imageIds,
+    retranslateEnglish: updating && input['retranslateEnglish'] === true,
     version: updating ? reportVersion(input['version']) : 0,
   };
 }

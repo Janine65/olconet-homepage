@@ -152,6 +152,51 @@ test('Englische Inhalte, sichere Veröffentlichung und deutscher Ersatz', async 
     assert.equal(stored.version, report.version);
     assert.equal(stored.pages[0].contentHtmlEn.length, 80000);
   });
+  await t.test('Neuübersetzen überschreibt alle englischen Berichts- und Fototexte', async () => {
+    const previousFetch = globalThis.fetch;
+    const previousApiKey = process.env['DEEPL_API_KEY'];
+    const previousApiUrl = process.env['DEEPL_API_URL'];
+    const requests: string[] = [];
+    process.env['DEEPL_API_KEY'] = 'test-key';
+    process.env['DEEPL_API_URL'] = 'https://api.deepl.com/v2/translate';
+    globalThis.fetch = async (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (!url.startsWith('https://api.deepl.com/v2/translate')) return previousFetch(input, init);
+      const { text } = JSON.parse(String(init?.body)) as { text: string[] };
+      requests.push(...text);
+      return new Response(JSON.stringify({ translations: text.map(source => ({
+        text: source.includes('<') ? source.replace(/>([^<]+)</g, (_match, content: string) => `>Fresh ${content}<`) : `Fresh ${source}`,
+      })) }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    };
+    try {
+      const forcePages = pages.map((page, index) => index === 0
+        ? { ...page, titleEn: 'Old page title', contentHtml: `<p>Neuer deutscher Berichtstext</p><figure><img data-asset-id="${assets[2]}"><figcaption>Bildunterschrift im Text</figcaption></figure>`,
+          contentHtmlEn: '<p>Old page text</p>', galleryImages: [] }
+        : { ...page, titleEn: 'Old page title', contentHtmlEn: 'Old page text',
+          galleryImages: page.galleryImages.map(image => ({ ...image, captionEn: 'Old caption' })) });
+      const response = await post(`/api/admin/reports/${report.id}/save`, {
+        ...metadata, titleEn: 'Old report title', excerptEn: 'Old excerpt', destinationEn: 'Old destination',
+        pages: forcePages, version: report.version, retranslateEnglish: true,
+      });
+      assert.equal(response.status, 201); report = await response.json();
+      const stored = await (await get(`/api/admin/reports/${report.id}`, true)).json();
+      assert.equal(stored.titleEn, 'Fresh Reise');
+      assert.equal(stored.excerptEn, 'Fresh Deutsche Kurzbeschreibung');
+      assert.equal(stored.destinationEn, 'Fresh Schweiz');
+      assert.equal(stored.pages[0].titleEn, 'Fresh Anreise');
+      assert.match(stored.pages[0].contentHtmlEn, /Fresh Neuer deutscher Berichtstext/);
+      assert.match(stored.pages[0].contentHtmlEn, /Fresh Bildunterschrift im Text/);
+      assert.equal(stored.pages[1].images[0].captionEn, 'Fresh Deutsche Unterschrift');
+      assert.ok(requests.some(text => text.includes('Bildunterschrift im Text')));
+      assert.ok(requests.includes('Deutsche Unterschrift'));
+    } finally {
+      globalThis.fetch = previousFetch;
+      if (previousApiKey === undefined) delete process.env['DEEPL_API_KEY'];
+      else process.env['DEEPL_API_KEY'] = previousApiKey;
+      if (previousApiUrl === undefined) delete process.env['DEEPL_API_URL'];
+      else process.env['DEEPL_API_URL'] = previousApiUrl;
+    }
+  });
   await t.test('Maximal lange zweisprachige UTF-8-Bildmetadaten passen in das Multipart-Limit', async () => {
     const form = new FormData();
     form.append('file', new Blob([new Uint8Array(source)], { type: 'image/png' }), 'utf8.png');

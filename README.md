@@ -464,10 +464,14 @@ koennen folgende Inhalte separat gepflegt werden:
 Alle englischen Felder sind optional. Ist eine Uebersetzung leer, verwendet
 die englische Ausgabe feldweise den deutschen Inhalt. Ein leerer englischer
 Editor (auch mit leeren Absaetzen) verwendet den gesamten deutschen Seitentext.
-Es findet keine automatische Uebersetzung statt. Beide Sprachen werden mit
-derselben Berichtsversion/Bildrevision gespeichert und gemeinsam je Seite
-veroeffentlicht oder zurueckgenommen. Entwurfsseiten bleiben in beiden
-Sprachen privat.
+Beim normalen Speichern werden leere englische Felder automatisch uebersetzt,
+wenn DeepL konfiguriert ist; vorhandene englische Texte bleiben erhalten.
+**Englische Texte neu uebersetzen** ueberschreibt auf Wunsch alle englischen
+Fassungen des Berichts anhand der deutschen Texte, einschliesslich
+Bildunterschriften im Text und in Galerien, und speichert den Bericht.
+Beide Sprachen werden mit derselben Berichtsversion/Bildrevision gespeichert
+und gemeinsam je Seite veroeffentlicht oder zurueckgenommen. Entwurfsseiten
+bleiben in beiden Sprachen privat.
 
 Die oeffentlichen Listen, Berichtsdetails und RSS akzeptieren `?lang=en`
 (Standard: `de`; andere Werte ergeben HTTP 400). Beispiele:
