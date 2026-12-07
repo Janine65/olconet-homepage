@@ -19,7 +19,7 @@ fs.mkdirSync('trivy_scans', { recursive: true });
 for (const image of images) {
   console.log(`Trivy prueft ${image} auf CRITICAL-Schwachstellen.`);
   execFileSync('trivy', [
-    'image', '--image-src', 'docker', '--scanners', 'vuln', '-f', 'json', '-o', `trivy_scans/${image.replace(/[:/]/g, '_')}.json`,
+    'image', '--image-src', 'docker', '--scanners', 'vuln', '-o', `trivy_scans/${image.replace(/[:/]/g, '_')}.txt`,
     '--severity', 'CRITICAL', '--exit-code', '1', '--disable-telemetry', image,
   ], { stdio: 'inherit' });
 }
