@@ -21,6 +21,8 @@ const t = translations(lang);
   initializePhotoViewer();
 </script>
 <style is:global>
+  img { -webkit-user-drag: none; user-select: none; }
+  .photo-zoom, .photo-zoom img, .photo-viewer > img { -webkit-touch-callout: none; }
   .photo-zoom {
     display: block; width: 100%; padding: 0; border: 0; border-radius: 0;
     background: transparent; cursor: zoom-in; line-height: 0;

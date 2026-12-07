@@ -1,9 +1,9 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma.service.js';
 import { Prisma } from '../generated/prisma/client.js';
-import { hasContent, inlineImageIds, publicContent, reportInput, requirePublishable } from './travel.input.js';
+import { cleanContent, hasContent, inlineImageIds, publicContent, reportInput, requirePublishable } from './travel.input.js';
 import { lockMedia } from '../media/media.lock.js';
-import { Language, translated, translatedMedia } from '../language.js';
+import { Language, englishTranslationConfigured, translated, translatedMedia, translateToEnglish } from '../language.js';
 
 export const PAGE_SIZE = 20;
 const summarySelect = {
@@ -25,6 +25,42 @@ const reportInclude = {
 @Injectable()
 export class TravelService {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+
+  private async fillEnglish(input: ReturnType<typeof reportInput>) {
+    if (!englishTranslationConfigured()) return input;
+    if (input.data.titleEn !== undefined && input.data.titleEn.trim()) {
+      // Keep an explicitly maintained English translation.
+    } else if (input.data.title.trim()) input.data.titleEn = await translateToEnglish(input.data.title);
+    if ((input.data.titleEn?.length ?? 0) > 200) throw new BadRequestException('Der englische Titel darf maximal 200 Zeichen lang sein.');
+    if (!input.data.excerptEn?.trim() && input.data.excerpt.trim()) {
+      input.data.excerptEn = await translateToEnglish(input.data.excerpt);
+    }
+    if ((input.data.excerptEn?.length ?? 0) > 1000) throw new BadRequestException('Die englische Kurzbeschreibung darf maximal 1000 Zeichen lang sein.');
+    if (!input.data.destinationEn?.trim() && input.data.destination) {
+      input.data.destinationEn = await translateToEnglish(input.data.destination);
+    }
+    if ((input.data.destinationEn?.length ?? 0) > 200) throw new BadRequestException('Das englische Reiseziel darf maximal 200 Zeichen lang sein.');
+    for (const page of input.pages) {
+      if (!page.titleEn?.trim() && page.title.trim()) page.titleEn = await translateToEnglish(page.title);
+      if ((page.titleEn?.length ?? 0) > 200) throw new BadRequestException('Der englische Seitentitel darf maximal 200 Zeichen lang sein.');
+      if (!page.contentHtmlEn?.trim() && page.contentHtml.trim()) {
+        page.contentHtmlEn = cleanContent(await translateToEnglish(page.contentHtml, true));
+      }
+      page.contentHtmlEn = cleanContent(page.contentHtmlEn ?? '');
+      page.contentBytesEn = Buffer.byteLength(page.contentHtmlEn);
+      for (const image of page.galleryImages) {
+        if (!image.captionEn?.trim() && image.caption.trim()) {
+          image.captionEn = await translateToEnglish(image.caption);
+        }
+        if ((image.captionEn?.length ?? 0) > 500) throw new BadRequestException('Die englische Bildunterschrift darf maximal 500 Zeichen lang sein.');
+      }
+    }
+    if (input.pages.reduce((total, page) => total + page.contentBytesEn, 0) > 100000) {
+      throw new BadRequestException('Alle englischen Berichtstexte zusammen dürfen maximal 100000 UTF-8-Bytes enthalten.');
+    }
+    input.imageIds = [...new Set([...input.imageIds, ...input.pages.flatMap(page => inlineImageIds(page.contentHtmlEn ?? ''))])];
+    return input;
+  }
 
   async list(page: number, onlyPublished = false, lang: Language = 'de') {
     const where: Prisma.TravelReportWhereInput = onlyPublished ? { status: 'PUBLISHED' } : {};
@@ -72,7 +108,7 @@ export class TravelService {
   }
 
   async create(body: unknown, authorId: string) {
-    const input = reportInput(body);
+    const input = await this.fillEnglish(reportInput(body));
     try {
       return await this.prisma.$transaction(async db => {
         await this.validateImages(db, input.imageIds);
@@ -84,7 +120,7 @@ export class TravelService {
   }
 
   async save(id: string, body: unknown) {
-    const input = reportInput(body, true);
+    const input = await this.fillEnglish(reportInput(body, true));
     const { data, version } = input;
     try {
       return await this.prisma.$transaction(async (db) => {

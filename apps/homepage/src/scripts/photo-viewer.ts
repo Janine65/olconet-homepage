@@ -50,6 +50,17 @@ export function closePhotoViewer() {
 
 export function initializePhotoViewer() {
   const { dialog, image, status, navigation, previous, next, position } = viewerElements();
+  document.addEventListener('contextmenu', event => {
+    if ((event.target as HTMLElement).closest('img, .photo-zoom')) event.preventDefault();
+  });
+  document.addEventListener('dragstart', event => {
+    if ((event.target as HTMLElement).closest('img, .photo-zoom')) event.preventDefault();
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'PrintScreen' || ((event.ctrlKey || event.metaKey) && ['s', 'p'].includes(event.key.toLowerCase()))) {
+      event.preventDefault();
+    }
+  });
   previous.addEventListener('click', () => movePhoto(-1));
   next.addEventListener('click', () => movePhoto(1));
   document.addEventListener('keydown', event => {
@@ -91,6 +102,8 @@ export function initializePhotoViewer() {
 
 export function enablePhotoViewer(root: HTMLElement) {
   for (const photo of root.querySelectorAll<HTMLImageElement>('img')) {
+    photo.draggable = false;
+    photo.addEventListener('dragstart', event => event.preventDefault());
     if (photo.closest('.photo-zoom')) continue;
     const button = document.createElement('button');
     button.type = 'button';

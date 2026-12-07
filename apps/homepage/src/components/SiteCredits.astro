@@ -1,0 +1,23 @@
+---
+import { translations, type Language } from '../i18n';
+interface Props { lang: Language; }
+const { lang } = Astro.props;
+const t = translations(lang);
+---
+<section>
+  <p>{t('Hallo, ich bin Janine. Auf meiner Homepage sammle ich Erinnerungen an Reisen, zeige meine kreativen Arbeiten und teile Erlebnisse, die mein Hund Sammy erlebt, mit und ohne mich.',
+    "Hello, I'm Janine. On my website I collect travel memories, share my creative projects and my dog Sammy's adventures, both with and without me.")}</p>
+  <p>{t('Diese Homepage wurde von mir mit Hilfe von Copilot erstellt. Alle Inhalte sind von mir erstellt. Übersetzungen erfolgen maschinell mit DeepL.', 'This homepage was created by me with the help of Copilot. All content is created by me. Translations are done automatically with DeepL.')}</p>
+  <!-- <p>{t('Alle Inhalte sind von mir erstellt. Übersetzungen erfolgen maschinell mit DeepL.', 'All content is created by me. Translations are done automatically with DeepL.')}</p> -->
+  <p>{t('Folgende Komponenten wurden verwendet:', 'The following components were used:')}</p>
+  <ul>
+    <li><a href="https://astro.build/" target="_blank" rel="noopener noreferrer">Astro</a></li>
+    <li><a href="https://github.com/features/copilot" target="_blank" rel="noopener noreferrer">Copilot</a></li>
+    <li><a href="https://www.DeepL.com/" target="_blank" rel="noopener noreferrer">DeepL</a></li>
+  </ul>
+  <p>{t('Die Fotos stammen von mir oder wurden mir mit entsprechender Zustimmung zur Verfügung gestellt. Eine Weiterverwendung, Vervielfältigung oder das Herunterladen der Bilder ist nicht gestattet.', 'The photos were taken by me or provided to me with permission for use on this website. Reproduction or downloading of the images is not permitted.')}</p>
+  <p>{t('Vielen Dank für deinen Besuch!', 'Thank you for visiting!')}</p>
+</section>
+<style>
+  section { display: block; margin-top: 1em; }
+</style>

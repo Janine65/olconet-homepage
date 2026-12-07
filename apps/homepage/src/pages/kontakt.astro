@@ -7,8 +7,7 @@ const t = translations(lang);
 ---
 <Layout title={t('Kontakt', 'Contact')} description={t('Schreibe Janine eine Nachricht über das Kontaktformular oder per E-Mail.', 'Send Janine a message using the contact form or by email.')} lang={lang}>
   <h1>{t('Kontakt', 'Contact')}</h1>
-  <p>{t('Du kannst mir auch direkt per E-Mail schreiben:', 'You can also email me directly:')} <a href="mailto:janine@olconet.com">janine@olconet.com</a>.</p>
-  <p class="form-note">{t('Hinweise zur Verarbeitung deiner Daten und zu Cloudflare Turnstile stehen in der', 'See the')}
+  <p class="form-note">{t('Hinweise zur Verarbeitung deiner Daten und zu Cloudflare Turnstile stehen in der ', 'See the ')}
     <a href={pagePath('/datenschutz/', lang)}>{t('Datenschutzerklärung', 'privacy notice')}</a>{t('.', ' for details on how your data is handled and how Cloudflare Turnstile is used.')}</p>
   <form id="contact-form">
     <fieldset disabled>

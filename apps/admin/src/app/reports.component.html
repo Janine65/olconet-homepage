@@ -28,7 +28,7 @@
       <label for="report-destination">Reiseziel (optional)</label>
       <input id="report-destination" name="destination" maxlength="200" [(ngModel)]="form.destination" (ngModelChange)="touch()" [disabled]="busy()">
       <h3>Englische Übersetzung (optional)</h3>
-      <p class="hint">Leere englische Felder verwenden den deutschen Inhalt. Beide Sprachen werden gemeinsam gespeichert und veröffentlicht.</p>
+      <p class="hint">Leere englische Felder werden beim Speichern automatisch aus dem deutschen Inhalt übersetzt. Vorhandene englische Texte bleiben erhalten.</p>
       <label for="report-title-en">Titel (Englisch)</label>
       <input id="report-title-en" name="titleEn" lang="en" maxlength="200" [(ngModel)]="form.titleEn" (ngModelChange)="touch()" [disabled]="busy()">
       <label for="report-excerpt-en">Kurzbeschreibung (Englisch)</label>

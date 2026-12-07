@@ -10,7 +10,7 @@ import { Prisma } from '../generated/prisma/client.js';
 import { lockMedia } from './media.lock.js';
 import { normalizeImage } from './image.js';
 import { mediaOrderBy, moveInput, orderToken } from './media.order.js';
-import { Language, translated, translatedMedia } from '../language.js';
+import { Language, englishTranslationConfigured, translated, translatedMedia, translateToEnglish } from '../language.js';
 
 const gallerySelect = {
   id: true, title: true, altText: true, description: true, category: true, sortOrder: true,
@@ -31,6 +31,28 @@ export class MediaService implements OnModuleInit {
   private processing = 0;
 
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+
+  private async fillEnglishData(data: Record<string, unknown>) {
+    if (!englishTranslationConfigured()) return data;
+    if (!data['titleEn'] && typeof data['title'] === 'string' && data['title'].trim()) {
+      data['titleEn'] = await translateToEnglish(data['title']);
+    }
+    if (!data['altTextEn']) {
+      if (typeof data['altText'] === 'string' && data['altText'].trim() &&
+        data['altText'] === data['title']) {
+        data['altTextEn'] = String(data['titleEn'] ?? '');
+      } else if (typeof data['altText'] === 'string' && data['altText'].trim()) {
+        data['altTextEn'] = await translateToEnglish(data['altText']);
+      }
+    }
+    if (!data['descriptionEn'] && typeof data['description'] === 'string' && data['description'].trim()) {
+      data['descriptionEn'] = await translateToEnglish(data['description']);
+    }
+    if (typeof data['titleEn'] === 'string' && data['titleEn'].length > 200) throw new BadRequestException('Die englische Bildunterschrift darf maximal 200 Zeichen lang sein.');
+    if (typeof data['altTextEn'] === 'string' && data['altTextEn'].length > 500) throw new BadRequestException('Der englische Alternativtext darf maximal 500 Zeichen lang sein.');
+    if (typeof data['descriptionEn'] === 'string' && data['descriptionEn'].length > 2000) throw new BadRequestException('Die englische Bildbeschreibung darf maximal 2000 Zeichen lang sein.');
+    return data;
+  }
 
   async onModuleInit() { await mkdir(this.directory, { recursive: true, mode: 0o700 }); }
 
@@ -248,6 +270,7 @@ export class MediaService implements OnModuleInit {
 
   async upload(file: Express.Multer.File | undefined, body: unknown) {
     const input = mediaInput(body);
+    input.data = await this.fillEnglishData(input.data) as typeof input.data;
     if (!file) throw new BadRequestException('Bitte genau eine Bilddatei hochladen.');
     const uploadFingerprint = createHash('sha256').update(file.buffer).update(JSON.stringify(input.data)).digest('hex');
     const existingUpload = async () => {
@@ -283,7 +306,9 @@ export class MediaService implements OnModuleInit {
   }
 
   async save(id: string, body: unknown) {
-    const { data, revision } = mediaInput(body, true);
+    const input = mediaInput(body, true);
+    const data = await this.fillEnglishData(input.data) as typeof input.data;
+    const { revision } = input;
     return this.prisma.$transaction(async db => {
       await lockMedia(db, this.prisma.databaseSchema, [id]);
       const current = await db.mediaAsset.findUnique({ where: { id }, include: { _count: { select: { reports: true, children: true } } } });

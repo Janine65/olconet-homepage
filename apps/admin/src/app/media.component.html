@@ -57,7 +57,7 @@
     <label for="media-description">Bildbeschreibung (optional)</label>
     <textarea id="media-description" name="mediaDescription" [(ngModel)]="description" maxlength="2000" [disabled]="metadataLocked()"></textarea>
     <h3>Englische Übersetzung (optional)</h3>
-    <p class="hint">Leere englische Angaben verwenden den deutschen Inhalt. Bei Fotogruppen gelten die Übersetzungen für alle Fotos.</p>
+    <p class="hint">Leere englische Angaben werden beim Speichern automatisch aus dem deutschen Inhalt übersetzt. Bei Fotogruppen gelten sie für alle Fotos.</p>
     <label for="media-title-en">Bildunterschrift (Englisch)</label>
     <input id="media-title-en" name="mediaTitleEn" lang="en" [(ngModel)]="titleEn" (ngModelChange)="altTextEn = $event" maxlength="200" [disabled]="metadataLocked()">
     <label for="media-alt-en">Alternativtext (Englisch, automatisch aus der Bildunterschrift)</label>

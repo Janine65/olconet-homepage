@@ -1,6 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import OperatorContact from '../components/OperatorContact.astro';
+import SiteCredits from '../components/SiteCredits.astro';
 import { translations, type Language } from '../i18n';
 interface Props { lang?: Language; }
 const { lang = 'de' } = Astro.props;
@@ -11,4 +12,5 @@ const title = t('Impressum', 'Legal notice');
   <h1>{title}</h1>
   <h2>{t('Verantwortlich für diese Website', 'Responsible for this website')}</h2>
   <OperatorContact lang={lang} />
+  <SiteCredits lang={lang} />
 </Layout>
