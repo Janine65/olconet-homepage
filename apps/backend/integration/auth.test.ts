@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createHash, generateKeyPairSync, randomBytes, sign } from 'node:crypto';
 import { test } from 'node:test';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -11,6 +12,7 @@ import { hashPassword } from '../src/auth/password.js';
 import { tokenHash } from '../src/auth/auth.service.js';
 import { readFileSync } from 'node:fs';
 import { installTurnstileMock } from './turnstile-mock.js';
+import { isoCBOR } from '@simplewebauthn/server/helpers';
 
 installTurnstileMock();
 
@@ -125,6 +127,84 @@ test('Verwaltungslogin mit echter isolierter PostgreSQL-Datenbank', async (t) =>
     const overview = await fetch(`${base}/api/admin/overview`, { headers: { Cookie: cookie } });
     assert.equal(overview.status, 200);
     assert.deepEqual(await overview.json(), { reports: 0, drawings: 0, sammyPhotos: 0 });
+  });
+
+  await t.test('Passkey registrieren und mit demselben Passkey anmelden', async () => {
+    const registration = await fetch(`${base}/api/auth/passkey/options`, { headers: { Cookie: cookie } });
+    assert.equal(registration.status, 200);
+    const { challenge, options } = await registration.json();
+    assert.equal(options.challenge, challenge);
+    assert.equal(options.authenticatorSelection.userVerification, 'required');
+
+    const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+    const jwk = publicKey.export({ format: 'jwk' });
+    assert.ok(jwk.x && jwk.y);
+    const credentialId = randomBytes(32);
+    const credentialLength = Buffer.alloc(2);
+    credentialLength.writeUInt16BE(credentialId.length);
+    const rpHash = createHash('sha256').update('localhost').digest();
+    const cose = isoCBOR.encode(new Map([
+      [1, 2], [3, -7], [-1, 1],
+      [-2, Buffer.from(jwk.x, 'base64url')], [-3, Buffer.from(jwk.y, 'base64url')],
+    ]));
+    const authenticatorData = Buffer.concat([
+      rpHash, Buffer.from([0x45]), Buffer.alloc(4), Buffer.alloc(16), credentialLength, credentialId, cose,
+    ]);
+    const attestationObject = isoCBOR.encode(new Map([
+      ['fmt', 'none'],
+      ['attStmt', new Map()],
+      ['authData', authenticatorData],
+    ]));
+    const id = credentialId.toString('base64url');
+    const clientData = (type: string, value: string) =>
+      Buffer.from(JSON.stringify({ type, challenge: value, origin, crossOrigin: false }));
+    const registerBody = {
+      challenge,
+      response: {
+        id, rawId: id, type: 'public-key', clientExtensionResults: {},
+        response: {
+          clientDataJSON: clientData('webauthn.create', options.challenge).toString('base64url'),
+          attestationObject: Buffer.from(attestationObject).toString('base64url'),
+          transports: ['internal'],
+        },
+      },
+    };
+    const registered = await fetch(`${base}/api/auth/passkey/register/verify`, {
+      method: 'POST', headers: { ...headers, Cookie: cookie }, body: JSON.stringify(registerBody),
+    });
+    assert.equal(registered.status, 204, await registered.text());
+
+    const loginOptions = await fetch(`${base}/api/auth/passkey/login/options`, {
+      method: 'POST', headers, body: '{}',
+    });
+    assert.equal(loginOptions.status, 200);
+    const loginChallenge = await loginOptions.json();
+    assert.equal(loginChallenge.options.challenge, loginChallenge.challenge);
+    assert.equal(loginChallenge.options.userVerification, 'required');
+    const assertionData = Buffer.concat([rpHash, Buffer.from([0x05]), Buffer.from([0, 0, 0, 1])]);
+    const assertionClientData = clientData('webauthn.get', loginChallenge.options.challenge);
+    const signature = sign('sha256', Buffer.concat([
+      assertionData, createHash('sha256').update(assertionClientData).digest(),
+    ]), privateKey);
+    const loginBody = {
+      challenge: loginChallenge.challenge,
+      response: {
+        id, rawId: id, type: 'public-key', clientExtensionResults: {},
+        response: {
+          authenticatorData: assertionData.toString('base64url'),
+          clientDataJSON: assertionClientData.toString('base64url'),
+          signature: signature.toString('base64url'),
+        },
+      },
+    };
+    const authenticate = () => fetch(`${base}/api/auth/passkey/login/verify`, {
+      method: 'POST', headers, body: JSON.stringify(loginBody),
+    });
+    const authenticated = await authenticate();
+    assert.equal(authenticated.status, 200, await authenticated.clone().text());
+    const passkeyCookie = authenticated.headers.get('set-cookie')!.split(';')[0];
+    assert.equal((await fetch(`${base}/api/auth/me`, { headers: { Cookie: passkeyCookie } })).status, 200);
+    assert.equal((await authenticate()).status, 401);
   });
 
   await t.test('Besucherstatistik ist geschützt und liefert den angefragten Zeitraum', async () => {

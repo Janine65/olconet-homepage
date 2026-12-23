@@ -249,7 +249,7 @@ export class AuthService {
       userName: user.email,
       userDisplayName: user.displayName,
       userID: Buffer.from(id),
-      challenge,
+      challenge: Buffer.from(challenge, 'base64url'),
       excludeCredentials: passkeys.map(passkey => ({
         id: passkey.credentialId,
         transports: passkey.transports as ('ble' | 'cable' | 'hybrid' | 'internal' | 'nfc' | 'smart-card' | 'usb')[],
@@ -316,7 +316,7 @@ export class AuthService {
     });
     const options = await generateAuthenticationOptions({
       rpID,
-      challenge,
+      challenge: Buffer.from(challenge, 'base64url'),
       userVerification: 'required',
     });
     return { challenge, options };
