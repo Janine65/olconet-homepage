@@ -8,6 +8,14 @@ import {
   authenticatorUri, consumeBackupCode, createBackupCodes, decryptSecret, digest, encryptSecret, equalHash,
   isDevelopment, newChallenge, newEmailCode, newSecret, validateMfaConfiguration, verifyTotp,
 } from './mfa.js';
+import {
+  generateAuthenticationOptions,
+  generateRegistrationOptions,
+  verifyAuthenticationResponse,
+  verifyRegistrationResponse,
+} from '@simplewebauthn/server';
+import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@simplewebauthn/server';
+import { readAuthConfig } from './auth.config.js';
 
 export const SESSION_SECONDS = 8 * 60 * 60;
 export const SESSION_COOKIE = 'olconet_session';
@@ -74,7 +82,7 @@ export class AuthService {
     }
   }
 
-  private async createSession(db: Prisma.TransactionClient, user: AuthUser, previousToken: string | null, level: 'mfa' | 'development') {
+  private async createSession(db: Prisma.TransactionClient, user: AuthUser, previousToken: string | null, level: 'mfa' | 'passkey' | 'development') {
     const token = randomBytes(32).toString('base64url');
     const expiresAt = new Date(Date.now() + SESSION_SECONDS * 1000);
     await db.adminSession.deleteMany({ where: { expiresAt: { lte: new Date() } } });
@@ -212,7 +220,7 @@ export class AuthService {
       include: { user: { select: { ...publicUserSelect, mfa: { select: { secret: true } } } } },
     });
     if (!session || session.expiresAt <= new Date()) return null;
-    if (session.authLevel !== 'mfa' && !(session.authLevel === 'development' && isDevelopment())) return null;
+    if (!['mfa', 'passkey'].includes(session.authLevel) && !(session.authLevel === 'development' && isDevelopment())) return null;
     if (session.authLevel === 'mfa' && !session.user.mfa?.secret) return null;
     const { mfa: _mfa, ...user } = session.user;
     return user;
@@ -220,5 +228,152 @@ export class AuthService {
 
   async logout(token: string | null) {
     if (token) await this.prisma.adminSession.deleteMany({ where: { tokenHash: tokenHash(token) } });
+  }
+
+  async passkeyRegistrationOptions(id: string, token: string | null) {
+    if (!token) throw new UnauthorizedException('Bitte anmelden.');
+    const session = await this.prisma.adminSession.findUnique({ where: { tokenHash: tokenHash(token) } });
+    if (!session || session.userId !== id || session.expiresAt <= new Date()) throw new UnauthorizedException('Bitte erneut anmelden.');
+    const user = await this.prisma.adminUser.findUniqueOrThrow({ where: { id } });
+    const passkeys = await this.prisma.adminPasskey.findMany({ where: { userId: id }, select: { credentialId: true, transports: true } });
+    const config = readAuthConfig(process.env);
+    const rpID = new URL(config.origin).hostname;
+    const challenge = randomBytes(32).toString('base64url');
+    await this.prisma.passkeyChallenge.deleteMany({ where: { expiresAt: { lte: new Date() } } });
+    await this.prisma.passkeyChallenge.create({
+      data: { challengeHash: digest(challenge), expiresAt: new Date(Date.now() + 5 * 60 * 1000), purpose: 'registration', userId: id },
+    });
+    const options = await generateRegistrationOptions({
+      rpName: 'olconet Verwaltung',
+      rpID,
+      userName: user.email,
+      userDisplayName: user.displayName,
+      userID: Buffer.from(id),
+      challenge,
+      excludeCredentials: passkeys.map(passkey => ({
+        id: passkey.credentialId,
+        transports: passkey.transports as ('ble' | 'cable' | 'hybrid' | 'internal' | 'nfc' | 'smart-card' | 'usb')[],
+      })),
+      authenticatorSelection: { residentKey: 'preferred', requireResidentKey: false, userVerification: 'required' },
+    });
+    return { challenge, options };
+  }
+
+  async passkeyRegistrationVerify(id: string, token: string | null, challenge: string, response: RegistrationResponseJSON) {
+    if (!token) throw new UnauthorizedException('Bitte anmelden.');
+    const session = await this.prisma.adminSession.findUnique({ where: { tokenHash: tokenHash(token) } });
+    if (!session || session.userId !== id || session.expiresAt <= new Date()) throw new UnauthorizedException('Bitte erneut anmelden.');
+    const challengeHash = digest(challenge);
+    const pending = await this.prisma.passkeyChallenge.findUnique({ where: { challengeHash } });
+    if (!pending || pending.userId !== id || pending.purpose !== 'registration' ||
+      pending.expiresAt <= new Date()) throw new BadRequestException('Die Passkey-Einrichtung ist abgelaufen.');
+    const config = readAuthConfig(process.env);
+    const rpID = new URL(config.origin).hostname;
+    const verification = await verifyRegistrationResponse({
+      response,
+      expectedChallenge: challenge,
+      expectedOrigin: config.origin,
+      expectedRPID: rpID,
+      requireUserPresence: true,
+      requireUserVerification: true,
+    });
+    if (!verification.verified || !verification.registrationInfo) {
+      throw new BadRequestException('Der Passkey konnte nicht verifiziert werden.');
+    }
+    const info = verification.registrationInfo;
+    await this.prisma.$transaction(async db => {
+      await db.passkeyChallenge.delete({ where: { challengeHash } });
+      await db.adminPasskey.upsert({
+        where: { credentialId: info.credential.id },
+        create: {
+          credentialId: info.credential.id,
+          userId: id,
+          publicKey: Buffer.from(info.credential.publicKey).toString('base64url'),
+          counter: info.credential.counter,
+          transports: response.response.transports ?? [],
+          deviceType: info.credentialDeviceType,
+          backedUp: info.credentialBackedUp,
+        },
+        update: {
+          publicKey: Buffer.from(info.credential.publicKey).toString('base64url'),
+          counter: info.credential.counter,
+          transports: response.response.transports ?? [],
+          deviceType: info.credentialDeviceType,
+          backedUp: info.credentialBackedUp,
+        },
+      });
+    });
+  }
+
+  async passkeyLoginOptions() {
+    await this.prisma.passkeyChallenge.deleteMany({ where: { expiresAt: { lte: new Date() } } });
+    await this.limit('passkey:global', 100, 'Zu viele Passkey-Anmeldeversuche. Bitte in 15 Minuten erneut versuchen.');
+    const config = readAuthConfig(process.env);
+    const rpID = new URL(config.origin).hostname;
+    const challenge = randomBytes(32).toString('base64url');
+    await this.prisma.passkeyChallenge.create({
+      data: { challengeHash: digest(challenge), expiresAt: new Date(Date.now() + 5 * 60 * 1000), purpose: 'authentication' },
+    });
+    const options = await generateAuthenticationOptions({
+      rpID,
+      challenge,
+      userVerification: 'required',
+    });
+    return { challenge, options };
+  }
+
+  async passkeyLoginVerify(challenge: string, response: AuthenticationResponseJSON, previousToken: string | null) {
+    const challengeHash = digest(challenge);
+    const pending = await this.prisma.passkeyChallenge.findUnique({ where: { challengeHash } });
+    if (!pending || pending.purpose !== 'authentication' || pending.expiresAt <= new Date()) {
+      throw new UnauthorizedException('Die Passkey-Anmeldung ist abgelaufen.');
+    }
+    await this.limit(`passkey:${response.id}`, 10, 'Zu viele Versuche für diesen Passkey.');
+    const passkey = await this.prisma.adminPasskey.findUnique({ where: { credentialId: response.id } });
+    if (!passkey) throw new UnauthorizedException('Dieser Passkey ist nicht für ein Verwaltungskonto registriert.');
+    const config = readAuthConfig(process.env);
+    const rpID = new URL(config.origin).hostname;
+    const verification = await verifyAuthenticationResponse({
+      response,
+      expectedChallenge: challenge,
+      expectedOrigin: config.origin,
+      expectedRPID: rpID,
+      credential: {
+        id: passkey.credentialId,
+        publicKey: Buffer.from(passkey.publicKey, 'base64url'),
+        counter: Number(passkey.counter),
+        transports: passkey.transports as ('ble' | 'cable' | 'hybrid' | 'internal' | 'nfc' | 'smart-card' | 'usb')[],
+      },
+      requireUserVerification: true,
+    });
+    if (!verification.verified) throw new UnauthorizedException('Die Passkey-Anmeldung konnte nicht verifiziert werden.');
+    const user = await this.prisma.adminUser.findUnique({ where: { id: passkey.userId } });
+    if (!user) throw new UnauthorizedException('Das zugehörige Verwaltungskonto existiert nicht mehr.');
+    return this.prisma.$transaction(async db => {
+      await db.passkeyChallenge.delete({ where: { challengeHash } });
+      await db.adminPasskey.update({
+        where: { credentialId: passkey.credentialId },
+        data: {
+          counter: verification.authenticationInfo.newCounter,
+          backedUp: verification.authenticationInfo.credentialBackedUp,
+          lastUsedAt: new Date(),
+        },
+      });
+      return { stage: 'complete' as const, ...(await this.createSession(db, {
+        id: user.id, email: user.email, displayName: user.displayName,
+      }, previousToken, 'passkey')) };
+    });
+  }
+
+  async passkeys(id: string) {
+    return this.prisma.adminPasskey.findMany({
+      where: { userId: id },
+      select: { credentialId: true, name: true, deviceType: true, backedUp: true, createdAt: true, lastUsedAt: true },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async deletePasskey(id: string, credentialId: string) {
+    await this.prisma.adminPasskey.deleteMany({ where: { userId: id, credentialId } });
   }
 }

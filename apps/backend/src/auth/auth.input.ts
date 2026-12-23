@@ -55,3 +55,13 @@ export function passwordChangeInput(value: unknown) {
   }
   return { currentPassword, newPassword };
 }
+
+export function passkeyResponseInput(value: unknown) {
+  if (!value || typeof value !== 'object' || Array.isArray(value) ||
+    !('challenge' in value) || typeof value.challenge !== 'string' ||
+    !/^[A-Za-z0-9_-]{43}$/.test(value.challenge) ||
+    !('response' in value) || !value.response || typeof value.response !== 'object') {
+    throw new BadRequestException('Ungültige Passkey-Antwort.');
+  }
+  return { challenge: value.challenge, response: value.response };
+}

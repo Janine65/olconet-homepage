@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readAuthConfig } from '../src/auth/auth.config.js';
-import { loginInput, normalizeEmail, validatePassword } from '../src/auth/auth.input.js';
+import { loginInput, normalizeEmail, passkeyResponseInput, validatePassword } from '../src/auth/auth.input.js';
 import { hashPassword, verifyPassword } from '../src/auth/password.js';
 import { sessionToken, tokenHash } from '../src/auth/auth.service.js';
 import { generate } from 'otplib';
@@ -34,6 +34,15 @@ test('Anmeldedaten werden begrenzt, Kontoadressen normalisiert und unbekannte Fe
   assert.equal(validatePassword('x'.repeat(128), true).length, 128);
   assert.throws(() => validatePassword('x'.repeat(129), true));
   assert.throws(() => validatePassword('\u00e4'.repeat(65)));
+});
+
+test('Passkey-Antworten enthalten einen gültigen Challenge-Token und Response-Objekt', () => {
+  const challenge = 'a'.repeat(43);
+  assert.deepEqual(passkeyResponseInput({ challenge, response: { id: 'credential-id' } }),
+    { challenge, response: { id: 'credential-id' } });
+  for (const value of [null, {}, { challenge: 'short', response: {} }, { challenge, response: null }]) {
+    assert.throws(() => passkeyResponseInput(value));
+  }
 });
 
 test('2FA-Geheimnisse sind verschlüsselt, Codes einmalig und Entwicklungstokens produktionsfremd', async t => {

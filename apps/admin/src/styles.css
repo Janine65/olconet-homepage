@@ -23,6 +23,10 @@ header { align-items: center; }
 .mfa-qr { display: block; width: 256px; max-width: 100%; height: auto; margin: 0 auto 1rem; background: white; image-rendering: pixelated; }
 .mfa-actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.25rem; }
 .mfa-actions button { min-height: 3rem; max-width: 100%; padding: .75rem 1rem; font-size: 1.15rem; overflow-wrap: anywhere; }
+.passkey-login { width: 100%; margin-bottom: .5rem; }
+.login-divider { margin: .75rem 0; text-align: center; color: #5c6d63; }
+.passkey-list { display: grid; gap: .75rem; list-style: none; padding: 0; }
+.passkey-list li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .75rem; border: 1px solid #d4ddd4; border-radius: .4rem; }
 form { display: grid; gap: .75rem; }
 input { width: 100%; padding: .8rem; border: 1px solid #8a9e93; border-radius: .4rem; font: inherit; }
 button { padding: .75rem 1rem; border: 1px solid #245e50; border-radius: .4rem; background: #245e50; color: white; font: inherit; cursor: pointer; }

@@ -34,6 +34,8 @@
         }
         <p>Verwaltungskonten werden ausschliesslich durch die Betreiberin eingerichtet.</p>
         <div [hidden]="stage() !== 'credentials'">
+          <button type="button" class="passkey-login" [disabled]="busy()" (click)="passkeyLogin()">{{ busy() ? 'Passkey wird geprüft ...' : 'Mit Passkey anmelden' }}</button>
+          <p class="login-divider">oder mit Passwort anmelden</p>
           <form #loginForm="ngForm" (ngSubmit)="login()">
             <label for="email">E-Mail-Adresse</label>
             <input id="email" name="email" type="email" autocomplete="username" required maxlength="254" [(ngModel)]="email" [disabled]="busy()">

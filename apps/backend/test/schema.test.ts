@@ -12,6 +12,9 @@ test('Historische SQL-Migrationen entsprechen den zugehörigen Prisma-Modellen',
   const schema = readFileSync('prisma/schema.prisma', 'utf8');
   const schemaBeforeMfa = schema
     .replace(/\nmodel AdminMfa \{[\s\S]*?\n\}\n/, '\n')
+    .replace(/\nmodel AdminPasskey \{[\s\S]*?\n\}\n/, '\n')
+    .replace(/\nmodel PasskeyChallenge \{[\s\S]*?\n\}\n/, '\n')
+    .replace(/^.*\bpasskeys\s+AdminPasskey\[\].*\n/gm, '')
     .replace(/^.*\bmfa\s+AdminMfa\?.*\n/gm, '')
     .replace(/^.*\bauthLevel\s+String.*\n/gm, '');
   const reportImagesSchema = join(directory, 'report-images.prisma');
@@ -69,6 +72,13 @@ test('Historische SQL-Migrationen entsprechen den zugehörigen Prisma-Modellen',
   writeFileSync(priorMfa, schemaBeforeMfa);
   assert.deepEqual(statements(diff(['--from-schema', beforeAnalytics], priorMfa)),
     statements(readFileSync('prisma/migrations/20261115090000_visitor_analytics/migration.sql', 'utf8')));
+  const beforePasskeys = join(directory, 'before-passkeys.prisma');
+  writeFileSync(beforePasskeys, schema
+    .replace(/\nmodel AdminPasskey \{[\s\S]*?\n\}\n/, '\n')
+    .replace(/\nmodel PasskeyChallenge \{[\s\S]*?\n\}\n/, '\n')
+    .replace(/^.*\bpasskeys\s+AdminPasskey\[\].*\n/gm, ''));
+  assert.deepEqual(statements(diff(['--from-schema', beforePasskeys], 'prisma/schema.prisma')),
+    statements(readFileSync('prisma/migrations/20261223141912_passkeys/migration.sql', 'utf8')));
 });
 
 test('Migrationsbefehle ohne DATABASE_URL scheitern explizit', (t) => {

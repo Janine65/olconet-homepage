@@ -5,6 +5,7 @@ import { NavigationError, Router, RouterLink, RouterLinkActive, RouterOutlet } f
 import { AuthService, type AdminUser, type LoginChallenge, type LoginComplete } from './auth.service';
 import type { AdminPage } from './admin.routes';
 import qrcode from 'qrcode-generator';
+import { startAuthentication } from '@simplewebauthn/browser';
 
 interface TurnstileApi {
   render(element: HTMLElement, options: {
@@ -153,6 +154,26 @@ export class AppComponent implements OnInit, OnDestroy {
       this.handleLoginResult(result);
     } catch (error) {
       this.showError(error);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  async passkeyLogin() {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.error.set('');
+    try {
+      const { challenge, options } = await this.auth.passkeyLoginOptions();
+      const assertion = await startAuthentication({ optionsJSON: options });
+      const result = await this.auth.passkeyLoginVerify(challenge, assertion);
+      this.auth.activate(result.user);
+    } catch (error) {
+      if (error instanceof Error && error.name === 'NotAllowedError') {
+        this.error.set('Die Passkey-Anmeldung wurde abgebrochen.');
+      } else {
+        this.showError(error);
+      }
     } finally {
       this.busy.set(false);
     }

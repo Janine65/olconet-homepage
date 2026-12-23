@@ -4,6 +4,14 @@ export interface AdminUser { id: string; email: string; displayName: string; }
 export interface Overview { reports: number; drawings: number; sammyPhotos: number; }
 export interface LoginChallenge { stage: 'email' | 'setup' | 'totp'; challenge: string; secret?: string; uri?: string; }
 export interface LoginComplete { user: AdminUser; backupCodes?: string[] | null; }
+export interface PasskeyInfo {
+  credentialId: string;
+  name: string;
+  deviceType: string;
+  backedUp: boolean;
+  createdAt: string;
+  lastUsedAt: string | null;
+}
 
 export class ApiError extends Error {
   constructor(readonly status: number, message: string) { super(message); }
@@ -108,6 +116,30 @@ export class AuthService {
 
   async verifyLogin(challenge: string, code: string) {
     return this.request<LoginChallenge | LoginComplete>('/api/auth/verify', { challenge, code });
+  }
+
+  async passkeyLoginOptions() {
+    return this.request<{ challenge: string; options: import('@simplewebauthn/browser').PublicKeyCredentialRequestOptionsJSON }>('/api/auth/passkey/login/options', {});
+  }
+
+  async passkeyLoginVerify(challenge: string, response: object) {
+    return this.request<LoginComplete>('/api/auth/passkey/login/verify', { challenge, response });
+  }
+
+  async passkeyRegistrationOptions() {
+    return this.request<{ challenge: string; options: import('@simplewebauthn/browser').PublicKeyCredentialCreationOptionsJSON }>('/api/auth/passkey/options');
+  }
+
+  async passkeyRegistrationVerify(challenge: string, response: object) {
+    await this.response('/api/auth/passkey/register/verify', { challenge, response });
+  }
+
+  async passkeys() {
+    return this.request<PasskeyInfo[]>('/api/auth/passkeys');
+  }
+
+  async deletePasskey(credentialId: string) {
+    await this.response('/api/auth/passkey/delete', { credentialId });
   }
 
   activate(user: AdminUser) {

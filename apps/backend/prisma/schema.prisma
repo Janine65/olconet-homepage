@@ -29,6 +29,32 @@ model AdminUser {
   reports      TravelReport[]
   sessions     AdminSession[]
   mfa          AdminMfa?
+  passkeys     AdminPasskey[]
+}
+
+model AdminPasskey {
+  credentialId       String   @id
+  userId             String   @db.Uuid
+  user               AdminUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+  publicKey          String
+  counter            BigInt   @default(0)
+  transports         String[] @default([])
+  deviceType         String   @default("unknown")
+  backedUp           Boolean  @default(false)
+  name               String   @default("Passkey")
+  createdAt          DateTime @default(now()) @db.Timestamptz(3)
+  lastUsedAt         DateTime?
+
+  @@index([userId])
+}
+
+model PasskeyChallenge {
+  challengeHash String    @id @db.Char(64)
+  expiresAt     DateTime  @db.Timestamptz(3)
+  purpose       String
+  userId        String?   @db.Uuid
+
+  @@index([expiresAt])
 }
 
 model AdminSession {
